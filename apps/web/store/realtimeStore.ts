@@ -1,6 +1,11 @@
+
 "use client";
 
 import { create } from "zustand";
+
+// ==================================================
+// TYPES
+// ==================================================
 
 export type RealtimeChannel =
   | "tokens"
@@ -13,7 +18,9 @@ export type ConnectionStatus =
   | "reconnecting"
   | "offline";
 
-export interface RealtimeEvent<T = Record<string, unknown>> {
+export interface RealtimeEvent<
+  T = Record<string, unknown>
+> {
   event_id: string;
   event_type: string;
 
@@ -54,8 +61,8 @@ export interface RealtimeEvent<T = Record<string, unknown>> {
 
   model_name?: string | null;
   model_version?: string | null;
-  stream_cursor?: string | null;
 
+  stream_cursor?: string | null;
   parent_event_ids?: string[];
 
   status: string;
@@ -64,15 +71,29 @@ export interface RealtimeEvent<T = Record<string, unknown>> {
   age_ms?: number;
 }
 
+// ==================================================
+// CANONICAL ENTITY STATE
+// ==================================================
+
 export interface RealtimeEntityState {
-  values: Record<string, unknown>;
-  chain: string | null;
   entityId: string;
+
+  chain: string | null;
+
+  values: Record<string, unknown>;
+
   eventId: string;
+
   observedAt: string;
+
   version: number;
+
   source: string;
 }
+
+// ==================================================
+// STORE INTERFACE
+// ==================================================
 
 interface RealtimeStore {
   connections: Record<
@@ -131,241 +152,387 @@ interface RealtimeStore {
   reset: () => void;
 }
 
+// ==================================================
+// CONSTANTS
+// ==================================================
+
+const MAX_RECENT_EVENTS = 5000;
+const MAX_ALERTS = 200;
+
+// ==================================================
+// ENTITY KEY
+// ==================================================
+
+function normalizeChain(
+  chain: string | null | undefined,
+): string {
+  return chain?.trim().toLowerCase() || "unknown";
+}
+
+export function getRealtimeEntityKey(
+  chain: string | null | undefined,
+  entityId: string,
+): string {
+  return `${normalizeChain(chain)}:${entityId}`;
+}
+
+// ==================================================
+// OBJECT VALIDATION
+// ==================================================
+
+function isRecord(
+  value: unknown,
+): value is Record<string, unknown> {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value)
+  );
+}
+
+// ==================================================
+// PATCH EXTRACTION
+// ==================================================
+
 function extractPatch(
   payload: Record<string, unknown>,
 ): Record<string, unknown> {
-  const patch = payload.patch;
 
-  if (
-    patch &&
-    typeof patch === "object" &&
-    !Array.isArray(patch)
-  ) {
-    return patch as Record<string, unknown>;
+  // Supported nested canonical patch formats.
+  const candidates = [
+    payload.patch,
+    payload.values,
+    payload.state,
+  ];
+
+  for (const candidate of candidates) {
+    if (isRecord(candidate)) {
+      return candidate;
+    }
   }
 
-  const values = payload.values;
-
-  if (
-    values &&
-    typeof values === "object" &&
-    !Array.isArray(values)
-  ) {
-    return values as Record<string, unknown>;
-  }
-
+  // Backend StateProcessor currently publishes
+  // canonical token values directly in payload.
   return payload;
 }
+
+// ==================================================
+// EVENT ORDERING
+// ==================================================
 
 function isNewerEvent(
   current: RealtimeEntityState | undefined,
   event: RealtimeEvent,
 ): boolean {
+
   if (!current) {
     return true;
   }
 
-  if (event.version > current.version) {
+  const incomingVersion = Number.isFinite(event.version)
+    ? event.version
+    : 0;
+
+  if (incomingVersion > current.version) {
     return true;
   }
 
-  if (event.version < current.version) {
+  if (incomingVersion < current.version) {
     return false;
   }
 
-  return (
-    event.observed_at >
-    current.observedAt
-  );
+  // If versions are equal, use observation time.
+  const incomingTime = Date.parse(event.observed_at);
+  const currentTime = Date.parse(current.observedAt);
+
+  if (
+    Number.isFinite(incomingTime) &&
+    Number.isFinite(currentTime)
+  ) {
+    return incomingTime > currentTime;
+  }
+
+  return event.observed_at > current.observedAt;
 }
+
+// ==================================================
+// ENTITY MERGING
+// ==================================================
 
 function mergeEntity(
   current: RealtimeEntityState | undefined,
   event: RealtimeEvent,
 ): RealtimeEntityState {
-  const payload =
-    event.payload &&
-    typeof event.payload === "object"
-      ? event.payload
-      : {};
 
-  const patch = extractPatch(
-    payload as Record<string, unknown>,
-  );
+  const payload = isRecord(event.payload)
+    ? event.payload
+    : {};
+
+  const patch = extractPatch(payload);
 
   return {
     entityId: event.entity_id,
+
+    chain: event.chain
+      ? normalizeChain(event.chain)
+      : current?.chain ?? null,
 
     values: {
       ...(current?.values ?? {}),
       ...patch,
     },
 
-    chain: event.chain ?? current?.chain ?? null,
-
     eventId: event.event_id,
+
     observedAt: event.observed_at,
+
     version: event.version,
-    source: event.source,
+
+    source: event.source || "unknown",
   };
 }
 
+// ==================================================
+// RECENT EVENT TRACKING
+// ==================================================
+
+function appendRecentEvent(
+  current: string[],
+  eventId: string,
+): string[] {
+  return [
+    ...current,
+    eventId,
+  ].slice(-MAX_RECENT_EVENTS);
+}
+
+// ==================================================
+// INITIAL STATE
+// ==================================================
+
+const initialConnections = (): Record<
+  RealtimeChannel,
+  ConnectionStatus
+> => ({
+  tokens: "offline",
+  wallets: "offline",
+  scores: "offline",
+});
+
+const initialEventTimes = (): Record<
+  RealtimeChannel,
+  number | null
+> => ({
+  tokens: null,
+  wallets: null,
+  scores: null,
+});
+
+const initialReconnectAttempts = (): Record<
+  RealtimeChannel,
+  number
+> => ({
+  tokens: 0,
+  wallets: 0,
+  scores: 0,
+});
+
+// ==================================================
+// ZUSTAND STORE
+// ==================================================
+
 export const useRealtimeStore =
   create<RealtimeStore>((set) => ({
-    connections: {
-      tokens: "offline",
-      wallets: "offline",
-      scores: "offline",
-    },
 
-    lastEventAt: {
-      tokens: null,
-      wallets: null,
-      scores: null,
-    },
+    connections: initialConnections(),
 
-    reconnectAttempts: {
-      tokens: 0,
-      wallets: 0,
-      scores: 0,
-    },
+    lastEventAt: initialEventTimes(),
+
+    reconnectAttempts: initialReconnectAttempts(),
 
     tokens: {},
+
     wallets: {},
+
     scores: {},
 
     alerts: [],
 
     recentEventIds: [],
 
+    // ----------------------------------------------
+    // CONNECTION STATUS
+    // ----------------------------------------------
+
     setConnectionStatus: (
       channel,
       status,
     ) => {
-      set((state) => ({
-        connections: {
-          ...state.connections,
-          [channel]: status,
-        },
-      }));
+
+      set((state) => {
+        if (state.connections[channel] === status) {
+          return state;
+        }
+
+        return {
+          connections: {
+            ...state.connections,
+            [channel]: status,
+          },
+        };
+      });
     },
+
+    // ----------------------------------------------
+    // RECONNECTION ATTEMPTS
+    // ----------------------------------------------
 
     setReconnectAttempts: (
       channel,
       attempts,
     ) => {
+
       set((state) => ({
         reconnectAttempts: {
           ...state.reconnectAttempts,
-          [channel]: attempts,
+          [channel]: Math.max(0, attempts),
         },
       }));
     },
+
+    // ----------------------------------------------
+    // APPLY CANONICAL EVENT
+    // ----------------------------------------------
 
     applyEvent: (
       channel,
       event,
     ) => {
+
       set((state) => {
-        /*
-         * Deduplication.
-         *
-         * Reconnects/backfills/providers can occasionally
-         * deliver the same canonical event more than once.
-         */
+
+        // Alerts use addAlert().
+        if (event.event_type === "alert.created") {
+          return state;
+        }
+
+        // ----------------------------------------
+        // DEDUPLICATION
+        // ----------------------------------------
+
         if (
-          state.recentEventIds.includes(
-            event.event_id,
-          )
+          state.recentEventIds.includes(event.event_id)
         ) {
           return state;
         }
 
-        const nextRecentIds = [
-          ...state.recentEventIds,
+        const nextRecentIds = appendRecentEvent(
+          state.recentEventIds,
           event.event_id,
-        ].slice(-5000);
+        );
 
-        const collections =
+        // ----------------------------------------
+        // CONSISTENT COMPOSITE KEY
+        // ----------------------------------------
+
+        const entityKey = getRealtimeEntityKey(
+          event.chain,
+          event.entity_id,
+        );
+
+        const collection =
           channel === "tokens"
             ? state.tokens
             : channel === "wallets"
               ? state.wallets
               : state.scores;
 
-        const entityKey =
-          `${event.chain ?? "unknown"}:${event.entity_id}`;
+        const current = collection[entityKey];
 
-        const current =
-          collections[entityKey];
+        // ----------------------------------------
+        // OLD EVENT PROTECTION
+        // ----------------------------------------
 
-        /*
-         * Do not allow an older event to overwrite
-         * newer entity state.
-         */
-        if (
-          event.event_type !==
-            "alert.created" &&
-          !isNewerEvent(current, event)
-        ) {
+        if (!isNewerEvent(current, event)) {
           return {
             ...state,
             recentEventIds: nextRecentIds,
           };
         }
 
+        // ----------------------------------------
+        // MERGE CANONICAL ENTITY
+        // ----------------------------------------
+
         const nextEntity = mergeEntity(
           current,
           event,
         );
 
+        // ----------------------------------------
+        // UPDATE CORRECT COLLECTION
+        // ----------------------------------------
+
+        const nextEventTimes = {
+          ...state.lastEventAt,
+          [channel]: Date.now(),
+        };
+
+        if (channel === "tokens") {
+          return {
+            ...state,
+
+            tokens: {
+              ...state.tokens,
+              [entityKey]: nextEntity,
+            },
+
+            lastEventAt: nextEventTimes,
+
+            recentEventIds: nextRecentIds,
+          };
+        }
+
+        if (channel === "wallets") {
+          return {
+            ...state,
+
+            wallets: {
+              ...state.wallets,
+              [entityKey]: nextEntity,
+            },
+
+            lastEventAt: nextEventTimes,
+
+            recentEventIds: nextRecentIds,
+          };
+        }
+
         return {
           ...state,
 
-          recentEventIds:
-            nextRecentIds,
-
-          lastEventAt: {
-            ...state.lastEventAt,
-            [channel]: Date.now(),
+          scores: {
+            ...state.scores,
+            [entityKey]: nextEntity,
           },
 
-          tokens:
-            channel === "tokens"
-              ? {
-                  ...state.tokens,
-                  [event.entity_id]:
-                    nextEntity,
-                }
-              : state.tokens,
+          lastEventAt: nextEventTimes,
 
-          wallets:
-            channel === "wallets"
-              ? {
-                  ...state.wallets,
-                  [event.entity_id]:
-                    nextEntity,
-                }
-              : state.wallets,
-
-          scores:
-            channel === "scores"
-              ? {
-                  ...state.scores,
-                  [event.entity_id]:
-                    nextEntity,
-                }
-              : state.scores,
+          recentEventIds: nextRecentIds,
         };
       });
     },
 
+    // ----------------------------------------------
+    // ALERT HANDLING
+    // ----------------------------------------------
+
     addAlert: (event) => {
+
       set((state) => {
+
         if (
-          state.recentEventIds.includes(
-            event.event_id,
-          )
+          state.recentEventIds.includes(event.event_id)
         ) {
           return state;
         }
@@ -376,40 +543,37 @@ export const useRealtimeStore =
           alerts: [
             event,
             ...state.alerts,
-          ].slice(0, 200),
+          ].slice(0, MAX_ALERTS),
 
-          recentEventIds: [
-            ...state.recentEventIds,
+          recentEventIds: appendRecentEvent(
+            state.recentEventIds,
             event.event_id,
-          ].slice(-5000),
+          ),
         };
       });
     },
 
+    // ----------------------------------------------
+    // RESET
+    // ----------------------------------------------
+
     reset: () => {
+
       set({
-        connections: {
-          tokens: "offline",
-          wallets: "offline",
-          scores: "offline",
-        },
+        connections: initialConnections(),
 
-        lastEventAt: {
-          tokens: null,
-          wallets: null,
-          scores: null,
-        },
+        lastEventAt: initialEventTimes(),
 
-        reconnectAttempts: {
-          tokens: 0,
-          wallets: 0,
-          scores: 0,
-        },
+        reconnectAttempts: initialReconnectAttempts(),
 
         tokens: {},
+
         wallets: {},
+
         scores: {},
+
         alerts: [],
+
         recentEventIds: [],
       });
     },
