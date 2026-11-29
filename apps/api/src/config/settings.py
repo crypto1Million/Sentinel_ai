@@ -104,7 +104,9 @@ class Settings(BaseSettings):
     ELYSIUM_NATIVE_SYMBOL: str = "HYPE"
     ELYSIUM_RPC_URL: str = ""
     ELYSIUM_WSS_URL: str = ""
-
+    
+    DEXSCREENER_POLL_INTERVAL_SECONDS: float = 15.0
+    DEXSCREENER_BATCH_SIZE: int = 30
     DEXSCREENER_API_URL: str = "https://api.dexscreener.com/latest"
     LAUNCHPAD_METADATA_REFRESH_SECONDS: int = 300
     LAUNCHPAD_ATTRIBUTION_REQUIRE_EVIDENCE: bool = True

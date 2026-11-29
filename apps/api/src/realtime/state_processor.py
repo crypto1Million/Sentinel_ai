@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 from typing import Any
 
 from realtime.models import RealtimeEvent
-
 from state.models import (
     PoolState,
     StateMeta,
@@ -12,9 +11,7 @@ from state.models import (
     TokenState,
     WalletState,
 )
-
 from state.service import StateService
-
 
 STATUS_MAP = {
     "observed": StateStatus.VERIFIED,
@@ -29,7 +26,7 @@ STATUS_MAP = {
 
 
 class StateProcessor:
-    """Reduce canonical RealtimeEvent objects into state."""
+    """Reduce canonical realtime events into current Redis + PG state."""
 
     TOKEN_FIELDS = {
         "name", "symbol", "decimals", "price_usd",
@@ -95,39 +92,86 @@ class StateProcessor:
         payload: dict[str, Any],
         allowed: set[str],
     ) -> dict[str, Any]:
+        # Preserve 0 and False; omit only None and unknown keys.
         return {
             key: value
             for key, value in payload.items()
             if key in allowed and value is not None
         }
 
+    @staticmethod
+    def _is_stale(
+        current: TokenState | PoolState | WalletState | None,
+        event: RealtimeEvent,
+    ) -> bool:
+        if current is None:
+            return False
+
+        if current.meta.last_event_id == event.event_id:
+            return True
+
+        # source_id is a provider snapshot fingerprint in the ingestion
+        # workers. It makes a repeated unchanged snapshot idempotent.
+        if (
+            event.source_id
+            and current.meta.source_id == event.source_id
+        ):
+            return True
+
+        current_observed = current.meta.observed_at
+        incoming_observed = event.observed_at
+
+        if current_observed is not None:
+            if current_observed.tzinfo is None:
+                current_observed = current_observed.replace(
+                    tzinfo=timezone.utc
+                )
+            if incoming_observed.tzinfo is None:
+                incoming_observed = incoming_observed.replace(
+                    tzinfo=timezone.utc
+                )
+
+            if incoming_observed < current_observed:
+                return True
+
+        return False
+
+    @staticmethod
+    def _normalize_token_aliases(
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        normalized = dict(payload)
+
+        aliases = {
+            "market_cap": "market_cap_usd",
+            "fdv": "fdv_usd",
+            "image_uri": "logo_uri",
+            "creator": "creator_address",
+            "holder_count": "holders",
+        }
+
+        for source, target in aliases.items():
+            if source in normalized and target not in normalized:
+                normalized[target] = normalized[source]
+
+        if (
+            "launchpad_status" in normalized
+            and "launchpad_attribution_status" not in normalized
+        ):
+            normalized["launchpad_attribution_status"] = str(
+                normalized["launchpad_status"]
+            ).upper()
+
+        return normalized
+
     async def _process_token(
         self,
         event: RealtimeEvent,
     ) -> None:
         mint = event.entity_id
-        payload = dict(event.payload)
-
-        # Normalize common provider aliases.
-        if (
-            "image_uri" in payload
-            and "logo_uri" not in payload
-        ):
-            payload["logo_uri"] = payload["image_uri"]
-
-        if (
-            "launchpad_status" in payload
-            and "launchpad_attribution_status" not in payload
-        ):
-            payload["launchpad_attribution_status"] = (
-                str(payload["launchpad_status"]).upper()
-            )
-
-        if (
-            "market_cap" in payload
-            and "market_cap_usd" not in payload
-        ):
-            payload["market_cap_usd"] = payload["market_cap"]
+        payload = self._normalize_token_aliases(
+            dict(event.payload)
+        )
 
         patch = self._clean_payload(
             payload,
@@ -135,22 +179,17 @@ class StateProcessor:
         )
 
         chain = event.chain or "unknown"
+        current = await self.state.get_token(chain, mint)
 
-        current = await self.state.get_token(
-            chain,
-            mint,
-        )
+        if self._is_stale(current, event):
+            return
 
-        version = (
-            current.meta.version + 1
-            if current else 1
-        )
+        version = current.meta.version + 1 if current else 1
 
         if current:
             data = current.model_dump()
             data.update(patch)
             data["meta"] = self._meta(event, version)
-
             updated = TokenState.model_validate(data)
         else:
             updated = TokenState(
@@ -171,29 +210,22 @@ class StateProcessor:
             or event.payload.get("address")
             or event.entity_id
         )
+        chain = event.chain or "unknown"
+
+        current = await self.state.get_wallet(chain, address)
+        if self._is_stale(current, event):
+            return
 
         patch = self._clean_payload(
             event.payload,
             self.WALLET_FIELDS,
         )
-
-        chain = event.chain or "unknown"
-
-        current = await self.state.get_wallet(
-            chain,
-            address,
-        )
-
-        version = (
-            current.meta.version + 1
-            if current else 1
-        )
+        version = current.meta.version + 1 if current else 1
 
         if current:
             data = current.model_dump()
             data.update(patch)
             data["meta"] = self._meta(event, version)
-
             updated = WalletState.model_validate(data)
         else:
             updated = WalletState(
@@ -210,39 +242,33 @@ class StateProcessor:
         event: RealtimeEvent,
     ) -> None:
         payload = event.payload
-
         pool_id = str(
             payload.get("pool_address")
             or payload.get("pool_id")
             or event.entity_id
         )
-
         chain = event.chain or "unknown"
 
-        current = await self.state.get_pool(
-            chain,
-            pool_id,
-        )
+        current = await self.state.get_pool(chain, pool_id)
+        if self._is_stale(current, event):
+            return
 
-        # PoolState requires a DEX and two token addresses.
         dex_id = (
             payload.get("dex_id")
             or (current.dex_id if current else None)
         )
-
         base_token = (
             payload.get("base_token")
             or payload.get("token0")
             or (current.base_token if current else None)
         )
-
         quote_token = (
             payload.get("quote_token")
             or payload.get("token1")
             or (current.quote_token if current else None)
         )
 
-        # Never fabricate missing pool identifiers.
+        # PoolState requires all three identifiers. Never invent them.
         if not dex_id or not base_token or not quote_token:
             return
 
@@ -250,17 +276,12 @@ class StateProcessor:
             payload,
             self.POOL_FIELDS,
         )
-
-        version = (
-            current.meta.version + 1
-            if current else 1
-        )
+        version = current.meta.version + 1 if current else 1
 
         if current:
             data = current.model_dump()
             data.update(patch)
             data["meta"] = self._meta(event, version)
-
             updated = PoolState.model_validate(data)
         else:
             updated = PoolState(

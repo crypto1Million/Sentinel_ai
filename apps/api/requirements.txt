@@ -8,3 +8,7 @@ web3==7.16.0
 redis>=5.0.0,<8.0.0
 websockets>=15.0,<16.0
 Pillow>=10.0.0
+SQLAlchemy>=2.0,<3.0
+psycopg[binary]>=3.2,<4.0
+uvicorn[standard]
+pydantic>=2.8

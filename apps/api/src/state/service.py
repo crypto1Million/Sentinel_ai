@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal
-from typing import Any, Callable, TypeVar
+from typing import Callable, TypeVar
 
 from state.models import (
     DeveloperState,
@@ -13,9 +12,8 @@ from state.models import (
     TokenState,
     WalletState,
 )
-from state.postgres_repository import PostgresStateStoree
+from state.postgres_repository import PostgresStateStore
 from state.redis_store import RedisStateStore
-
 
 T = TypeVar("T")
 
@@ -26,13 +24,10 @@ def utc_now() -> datetime:
 
 class StateService:
     """
-    Canonical SentinelAI state service.
+    Canonical state façade.
 
-    Redis:
-        current state
-
-    PostgreSQL:
-        append-only state history
+    Redis stores the latest state.
+    PostgreSQL stores append-only state snapshots.
     """
 
     def __init__(
@@ -40,27 +35,18 @@ class StateService:
         redis_store: RedisStateStore | None = None,
         postgres_store: PostgresStateStore | None = None,
     ) -> None:
+        self.redis = redis_store or RedisStateStore()
+        self.postgres = postgres_store or PostgresStateStore()
 
-        self.redis = (
-            redis_store
-            or RedisStateStore()
-        )
-
-        self.postgres = (
-            postgres_store
-            or PostgresStateStore()
-        )
-
-    # =========================================================
+    # --------------------------------------------------
     # TOKEN
-    # =========================================================
+    # --------------------------------------------------
 
     async def get_token(
         self,
         chain: str,
         mint: str,
     ) -> TokenState | None:
-
         return await self.redis.get(
             entity_type="token",
             chain=chain,
@@ -68,14 +54,24 @@ class StateService:
             model_type=TokenState,
         )
 
+    async def list_tokens(
+        self,
+        *,
+        chain: str,
+        max_items: int = 10_000,
+    ) -> list[TokenState]:
+        return await self.redis.list(
+            entity_type="token",
+            chain=chain,
+            model_type=TokenState,
+            max_items=max_items,
+        )
+
     async def save_token(
         self,
         state: TokenState,
     ) -> TokenState:
-
-        state = self._touch(
-            state
-        )
+        state = self._touch(state)
 
         saved = await self.redis.save(
             entity_type="token",
@@ -90,7 +86,6 @@ class StateService:
             entity_id=state.mint,
             state=saved,
         )
-
         return saved
 
     async def update_token(
@@ -98,79 +93,53 @@ class StateService:
         *,
         chain: str,
         mint: str,
-        updater: Callable[
-            [TokenState],
-            None,
-        ],
+        updater: Callable[[TokenState], None],
         event_id: str | None = None,
         source_id: str | None = None,
         observed_at: datetime | None = None,
         status: StateStatus | None = None,
     ) -> TokenState:
-
-        current = await self.get_token(
-            chain,
-            mint,
-        )
+        current = await self.get_token(chain, mint)
 
         if current is None:
             current = TokenState(
                 chain=chain,
                 mint=mint,
                 meta=StateMeta(
-                    status=(
-                        status
-                        or StateStatus.UNAVAILABLE
-                    ),
+                    version=0,
+                    status=status or StateStatus.UNAVAILABLE,
                     source_id=source_id,
                     observed_at=observed_at,
                     last_event_id=event_id,
                 ),
             )
         else:
-            update_token()
-
+            # There was an undefined update_token() call here.
             current.meta.version += 1
 
             if event_id is not None:
-                current.meta.last_event_id = (
-                    event_id
-                )
-
+                current.meta.last_event_id = event_id
             if source_id is not None:
-                current.meta.source_id = (
-                    source_id
-                )
-
+                current.meta.source_id = source_id
             if observed_at is not None:
-                current.meta.observed_at = (
-                    observed_at
-                )
-
+                current.meta.observed_at = observed_at
             if status is not None:
                 current.meta.status = status
 
         updater(current)
+        current.meta.version = max(current.meta.version, 1)
 
-        current.meta.version = max(
-            current.meta.version,
-            1,
-        )
+        return await self.save_token(current)
 
-        return await self.save_token(
-            current
-        )
-
-    # =========================================================
+    # --------------------------------------------------
     # POOL
-    # =========================================================
+    # --------------------------------------------------
 
     async def get_pool(
         self,
         chain: str,
         pool_id: str,
     ) -> PoolState | None:
-
         return await self.redis.get(
             entity_type="pool",
             chain=chain,
@@ -182,10 +151,7 @@ class StateService:
         self,
         state: PoolState,
     ) -> PoolState:
-
-        state = self._touch(
-            state
-        )
+        state = self._touch(state)
 
         saved = await self.redis.save(
             entity_type="pool",
@@ -200,19 +166,17 @@ class StateService:
             entity_id=state.pool_id,
             state=saved,
         )
-
         return saved
 
-    # =========================================================
+    # --------------------------------------------------
     # WALLET
-    # =========================================================
+    # --------------------------------------------------
 
     async def get_wallet(
         self,
         chain: str,
         address: str,
     ) -> WalletState | None:
-
         return await self.redis.get(
             entity_type="wallet",
             chain=chain,
@@ -224,10 +188,7 @@ class StateService:
         self,
         state: WalletState,
     ) -> WalletState:
-
-        state = self._touch(
-            state
-        )
+        state = self._touch(state)
 
         saved = await self.redis.save(
             entity_type="wallet",
@@ -242,19 +203,17 @@ class StateService:
             entity_id=state.address.lower(),
             state=saved,
         )
-
         return saved
 
-    # =========================================================
+    # --------------------------------------------------
     # DEVELOPER
-    # =========================================================
+    # --------------------------------------------------
 
     async def get_developer(
         self,
         chain: str,
         address: str,
     ) -> DeveloperState | None:
-
         return await self.redis.get(
             entity_type="developer",
             chain=chain,
@@ -266,10 +225,7 @@ class StateService:
         self,
         state: DeveloperState,
     ) -> DeveloperState:
-
-        state = self._touch(
-            state
-        )
+        state = self._touch(state)
 
         saved = await self.redis.save(
             entity_type="developer",
@@ -284,19 +240,17 @@ class StateService:
             entity_id=state.address.lower(),
             state=saved,
         )
-
         return saved
 
-    # =========================================================
+    # --------------------------------------------------
     # LAUNCHPAD
-    # =========================================================
+    # --------------------------------------------------
 
     async def get_launchpad(
         self,
         chain: str,
         launchpad_id: str,
     ) -> LaunchpadState | None:
-
         return await self.redis.get(
             entity_type="launchpad",
             chain=chain,
@@ -308,10 +262,7 @@ class StateService:
         self,
         state: LaunchpadState,
     ) -> LaunchpadState:
-
-        state = self._touch(
-            state
-        )
+        state = self._touch(state)
 
         saved = await self.redis.save(
             entity_type="launchpad",
@@ -326,32 +277,27 @@ class StateService:
             entity_id=state.launchpad_id,
             state=saved,
         )
-
         return saved
 
-    # =========================================================
+    # --------------------------------------------------
     # INTERNAL
-    # =========================================================
+    # --------------------------------------------------
 
     @staticmethod
-    def _touch(
-        state: T,
-    ) -> T:
-
+    def _touch(state: T) -> T:
         state.meta.processed_at = utc_now()
 
         if state.meta.observed_at:
-            delta = (
-                state.meta.processed_at
-                - state.meta.observed_at
-            )
+            observed_at = state.meta.observed_at
+            if observed_at.tzinfo is None:
+                observed_at = observed_at.replace(
+                    tzinfo=timezone.utc
+                )
 
+            delta = state.meta.processed_at - observed_at
             state.meta.age_ms = max(
                 0,
-                int(
-                    delta.total_seconds()
-                    * 1000
-                ),
+                int(delta.total_seconds() * 1000),
             )
 
         return state
