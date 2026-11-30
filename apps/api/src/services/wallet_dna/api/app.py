@@ -448,5 +448,4 @@ async def live() -> Dict[str, Any]:
 
 app = create_app()
 
-@app.get("/")
-...     
+@app.get("/")    
