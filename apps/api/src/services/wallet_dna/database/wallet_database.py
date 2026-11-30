@@ -1029,7 +1029,7 @@ def save_wallet(
 # save_wallets()
 # ==========================================================
 
-def save_wallets( 
+def save_wallets(except 
     self,
     wallets: List[WalletRecord],
     *,
@@ -1037,7 +1037,6 @@ def save_wallets(
     overwrite: bool = True,
     batch_size: Optional[int] = None,
     commit: bool = True,
-except Exception as exc  
 ) -> int:
     """
     Persist multiple wallets using bulk UPSERT.

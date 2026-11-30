@@ -1,4 +1,4 @@
-Wallet DNA Graph Engine
+Wallet dna Graph Engine
 
 Contains:
 
