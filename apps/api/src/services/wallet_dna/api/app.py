@@ -448,4 +448,18 @@ async def live() -> Dict[str, Any]:
 
 app = create_app()
 
-@app.get("/")    
+@app.get("/version", tags=["Version"], summary="Get API Version")
+ async def version() -> Dict[str, Any]:
+    """
+    Get the current version of the Wallet DNA API.
+    """
+
+    return {
+
+        "name": API_NAME,
+
+        "version": API_VERSION,
+
+        "description": API_DESCRIPTION,
+
+    }      

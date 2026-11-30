@@ -18,7 +18,7 @@ __all__ = [
 
 class DeployerGraph:
 
-    def __init__(...):
+    def __init__(self):
 
         self._initialize_configuration(config)
 

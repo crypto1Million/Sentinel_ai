@@ -2,12 +2,12 @@ Wallet DNA Graph Engine
 
 Contains:
 
-• Graph Engine
-• Storage
-• Cache
-• Indexes
-• Statistics
-• Modelsclass DeployerGraph:
+ Graph Engine
+ Storage
+ Cache
+ Indexes
+ Statistics
+ Modelsclass DeployerGraph:
 
     def __init__(...):
 

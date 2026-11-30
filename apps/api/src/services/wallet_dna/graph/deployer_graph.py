@@ -710,17 +710,17 @@ async def build_context(self):
     async with self.build_lock:
         yield
 
-async with self.graph_context():
+    async with self.graph_context():
 
-    self.graph.add_node(...)
+        self.graph.add_node(...)
 
-async with self.index_context():
+    async with self.index_context():
 
-    self.wallet_index[address] = wallet
+        self.wallet_index[address] = wallet
 
-async with self.cache_context():
+    async with self.cache_context():
 
-    self.dfs_cache[key] = result
+        self.dfs_cache[key] = result
 
 # ============================================================================
 # Workers
