@@ -1,4 +1,22 @@
+"use client";
+
+import { useMemo } from "react";
 import ChainTabs from "@/components/ChainTabs/ChainTabs";
+import { useChainStore } from "@/store/chainStore";
+import { useRealtimeStore } from "@/store/realtimeStore";
+
+function numeric(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
+}
+
+function money(value: number | undefined): string {
+  return value === undefined ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 }).format(value);
+}
 
 const performance = [
   ["Win Rate", 67],

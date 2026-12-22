@@ -32,9 +32,7 @@ def _fingerprint(payload: dict[str, Any]) -> str:
         separators=(",", ":"),
         default=str,
     )
-    return hashlib.sha256(
-        raw.encode("utf-8")
-    ).hexdigest()[:20]
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
 
 
 def _liquidity(pair: dict[str, Any]) -> float:
@@ -45,13 +43,7 @@ def _liquidity(pair: dict[str, Any]) -> float:
 
 
 class DexScreenerWorker:
-    """
-    Rotating market-data enrichment worker.
-
-    Reads canonical Solana tokens from Redis, looks up their DexScreener
-    pairs in batches, then publishes token.updated and pool.updated events.
-    The IntelligenceWorker persists both event types to canonical state.
-    """
+    """Enrich canonical Solana tokens with DexScreener pair market data."""
 
     def __init__(
         self,
@@ -80,19 +72,15 @@ class DexScreenerWorker:
     ) -> list[dict[str, Any]]:
         target = mint.lower()
         matches: list[dict[str, Any]] = []
-
         for pair in pairs:
             base = pair.get("baseToken") or {}
             quote = pair.get("quoteToken") or {}
-
             addresses = {
                 str(base.get("address") or "").lower(),
                 str(quote.get("address") or "").lower(),
             }
-
             if target in addresses:
                 matches.append(pair)
-
         return matches
 
     @staticmethod
@@ -110,12 +98,10 @@ class DexScreenerWorker:
             for pair in pairs
             if pair.get("pairAddress")
         ))
-
         payload: dict[str, Any] = {
             "pool_ids": pair_addresses,
             "primary_pool_id": best_pair.get("pairAddress"),
         }
-
         values = {
             "price_usd": _number(best_pair.get("priceUsd")),
             "market_cap_usd": _number(best_pair.get("marketCap")),
@@ -127,85 +113,44 @@ class DexScreenerWorker:
             "volume_1h_usd": _number(volume.get("h1")),
             "volume_24h_usd": _number(volume.get("h24")),
         }
-
         buys = _number(m5.get("buys"))
         sells = _number(m5.get("sells"))
-
         if buys is not None and sells is not None:
             values["transaction_count_5m"] = int(buys + sells)
-
-        payload.update({
-            key: value
-            for key, value in values.items()
-            if value is not None
-        })
-
+        payload.update({key: value for key, value in values.items() if value is not None})
         return payload
 
     async def run_once(self) -> int:
-        tokens = await self.state.list_tokens(
-            chain="solana",
-            max_items=10_000,
-        )
-
-        # The DexScreener worker in this phase enriches Pump.fun Solana
-        # launches. Other chain scanners can be added independently.
-        tokens = [
-            token for token in tokens
-            if token.chain.lower() == "solana"
-        ]
-
+        tokens = await self.state.list_tokens(chain="solana", max_items=10_000)
+        tokens = [token for token in tokens if token.chain.lower() == "solana"]
         if not tokens:
             return 0
 
         tokens.sort(
-            key=lambda token: (
-                token.meta.observed_at or token.meta.processed_at
-            ),
+            key=lambda token: token.meta.observed_at or token.meta.processed_at,
             reverse=True,
         )
-
         count = min(self.batch_size, len(tokens))
         start = self._cursor % len(tokens)
-
-        selected = [
-            tokens[(start + index) % len(tokens)]
-            for index in range(count)
-        ]
+        selected = [tokens[(start + index) % len(tokens)] for index in range(count)]
         self._cursor = (start + count) % len(tokens)
 
         pairs = await self.ingestor.fetch_tokens(
             "solana",
             [token.mint for token in selected],
         )
-
         published = 0
 
         for token in selected:
-            token_pairs = self._pairs_for_mint(
-                pairs,
-                token.mint,
-            )
+            token_pairs = self._pairs_for_mint(pairs, token.mint)
             if not token_pairs:
                 continue
 
-            best_pair = max(
-                token_pairs,
-                key=_liquidity,
-            )
-
-            token_payload = self._token_payload(
-                token,
-                token_pairs,
-                best_pair,
-            )
-
+            best_pair = max(token_pairs, key=_liquidity)
+            token_payload = self._token_payload(token, token_pairs, best_pair)
             fingerprint = _fingerprint(token_payload)
 
-            if (
-                self._last_fingerprint.get(token.mint)
-                != fingerprint
-            ):
+            if self._last_fingerprint.get(token.mint) != fingerprint:
                 await publish_event(
                     event_type="token.updated",
                     entity_type="token",
@@ -213,20 +158,16 @@ class DexScreenerWorker:
                     chain="solana",
                     payload=token_payload,
                     source="dexscreener",
-                    source_id=(
-                        f"dexscreener:{token.mint}:{fingerprint}"
-                    ),
+                    source_id=f"dexscreener:{token.mint}:{fingerprint}",
                     status="observed",
                 )
                 self._last_fingerprint[token.mint] = fingerprint
                 published += 1
 
-            # Also maintain canonical pool state for the most liquid pair.
             pair_address = best_pair.get("pairAddress")
             base_token = best_pair.get("baseToken") or {}
             quote_token = best_pair.get("quoteToken") or {}
             dex_id = best_pair.get("dexId")
-
             if (
                 pair_address
                 and base_token.get("address")
@@ -245,11 +186,7 @@ class DexScreenerWorker:
                     },
                 }
                 pool_fingerprint = _fingerprint(pool_payload)
-
-                if (
-                    self._last_pool_fingerprint.get(str(pair_address))
-                    != pool_fingerprint
-                ):
+                if self._last_pool_fingerprint.get(str(pair_address)) != pool_fingerprint:
                     await publish_event(
                         event_type="pool.updated",
                         entity_type="pool",
@@ -257,15 +194,10 @@ class DexScreenerWorker:
                         chain="solana",
                         payload=pool_payload,
                         source="dexscreener",
-                        source_id=(
-                            f"dexscreener-pool:{pair_address}:"
-                            f"{pool_fingerprint}"
-                        ),
+                        source_id=f"dexscreener-pool:{pair_address}:{pool_fingerprint}",
                         status="observed",
                     )
-                    self._last_pool_fingerprint[
-                        str(pair_address)
-                    ] = pool_fingerprint
+                    self._last_pool_fingerprint[str(pair_address)] = pool_fingerprint
 
         logger.info(
             "DexScreener scan complete: requested=%d pairs=%d token_events=%d",
@@ -276,17 +208,12 @@ class DexScreenerWorker:
         return published
 
     async def run_forever(self) -> None:
-        interval = max(
-            5.0,
-            float(self.settings.DEXSCREENER_POLL_INTERVAL_SECONDS),
-        )
-
+        interval = max(5.0, float(self.settings.DEXSCREENER_POLL_INTERVAL_SECONDS))
         logger.info(
             "DexScreener worker started; batch_size=%d poll_interval=%.1fs",
             self.batch_size,
             interval,
         )
-
         try:
             while True:
                 try:
@@ -294,10 +221,7 @@ class DexScreenerWorker:
                 except asyncio.CancelledError:
                     raise
                 except Exception:
-                    logger.exception(
-                        "DexScreener market-data cycle failed"
-                    )
-
+                    logger.exception("DexScreener market-data cycle failed")
                 await asyncio.sleep(interval)
         finally:
             await self.close()

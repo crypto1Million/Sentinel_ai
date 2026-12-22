@@ -11,11 +11,11 @@ from ingestion.token_ingestion_engine import TokenIngestionEngine
 from intelligence.worker import IntelligenceWorker
 from realtime.bus import get_realtime_bus
 
-
 logger = logging.getLogger("sentinel.worker")
 
 
 async def main() -> None:
+    """Run the market-data producers and canonical-state consumer."""
     setup_logging()
     settings = get_settings()
 
@@ -23,7 +23,7 @@ async def main() -> None:
     dexscreener_worker = DexScreenerWorker()
     intelligence_worker = IntelligenceWorker()
 
-    tasks: list[asyncio.Task] = [
+    tasks: list[asyncio.Task[None]] = [
         asyncio.create_task(
             intelligence_worker.run(),
             name="sentinel-event-pipeline",
@@ -63,17 +63,13 @@ async def main() -> None:
             if not task.done():
                 task.cancel()
 
-        await asyncio.gather(
-            *tasks,
-            return_exceptions=True,
-        )
+        await asyncio.gather(*tasks, return_exceptions=True)
 
-        # TokenIngestionEngine closes PumpFunIngestor from run_forever.
-        # DexScreenerWorker also closes its own clients in run_forever.
+        # Each ingestion worker owns and closes its own HTTP clients.
         try:
             await intelligence_worker.state_processor.state.close()
         except Exception:
-            logger.exception("Failed to close canonical state Redis client")
+            logger.exception("Failed to close canonical state clients")
 
         try:
             await get_realtime_bus().close()
@@ -82,7 +78,7 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    setup_logging()
     try:
         asyncio.run(main())
     except KeyboardInterrupt:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -43,7 +44,9 @@ class Settings(BaseSettings):
     REDIS_STREAM_BLOCK_MS: int = 5_000
     REDIS_STREAM_READ_COUNT: int = 100
 
-    CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    CORS_ORIGINS: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000"]
+    )
 
     REALTIME_ENABLED: bool = True
     REALTIME_RECONNECT_DELAY_SECONDS: float = 2.0
@@ -70,6 +73,12 @@ class Settings(BaseSettings):
     JUPITER_API_URL: str = "https://api.jup.ag"
     JUPITER_API_KEY: str = ""
     RAYDIUM_API_URL: str = "https://api-v3.raydium.io"
+
+    # Pump.fun's public frontend API is used only for launch discovery.
+    # Its routes have no stability contract, so the base URL stays configurable.
+    PUMPFUN_API_URL: str = "https://frontend-api-v3.pump.fun"
+    PUMPFUN_PAGE_LIMIT: int = 50
+    PUMPFUN_POLL_INTERVAL_SECONDS: float = 10.0
 
     ALCHEMY_API_KEY: str = ""
     BASE_CHAIN_ID: int = 8453
@@ -104,10 +113,11 @@ class Settings(BaseSettings):
     ELYSIUM_NATIVE_SYMBOL: str = "HYPE"
     ELYSIUM_RPC_URL: str = ""
     ELYSIUM_WSS_URL: str = ""
-    
+
     DEXSCREENER_POLL_INTERVAL_SECONDS: float = 15.0
     DEXSCREENER_BATCH_SIZE: int = 30
     DEXSCREENER_API_URL: str = "https://api.dexscreener.com/latest"
+
     LAUNCHPAD_METADATA_REFRESH_SECONDS: int = 300
     LAUNCHPAD_ATTRIBUTION_REQUIRE_EVIDENCE: bool = True
     LAUNCHPAD_ALLOW_UNRESOLVED: bool = True
@@ -150,6 +160,7 @@ class Settings(BaseSettings):
     def validate_production_configuration(self) -> "Settings":
         if self.ENVIRONMENT.lower() != "production":
             return self
+
         required = {
             "POSTGRES_PASSWORD": self.POSTGRES_PASSWORD,
             "JWT_SECRET": self.JWT_SECRET,
@@ -167,7 +178,9 @@ class Settings(BaseSettings):
         }
         missing = [key for key, value in required.items() if not str(value).strip()]
         if missing:
-            raise ValueError("Missing required production configuration: " + ", ".join(missing))
+            raise ValueError(
+                "Missing required production configuration: " + ", ".join(missing)
+            )
         return self
 
     @property
@@ -181,8 +194,5 @@ def get_settings() -> Settings:
     return Settings()
 
 
-# Backward-compatible import for older modules. New code should use get_settings().
-settings = get_settings()
-
-# Backwards-compatible instance for modules that import `settings` directly.
+# Backwards-compatible import for modules that use `settings` directly.
 settings = get_settings()

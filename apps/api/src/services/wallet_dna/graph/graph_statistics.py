@@ -1116,8 +1116,6 @@ class StatisticsSnapshot:
 
 @dataclass(slots=True)
 class StatisticsExport:
-  
-    Serializable export model.
    
 
     version: str = GRAPH_STATISTICS_VERSION
@@ -1151,15 +1149,15 @@ class GraphStatistics:
 
     Responsibilities
     ----------------
-    • Graph metrics
-    • Degree analysis
-    • Centrality analysis
-    • Cluster analysis
-    • Funding analysis
-    • Deployer analysis
-    • Performance monitoring
-    • Cache statistics
-    • Report generation
+    Graph metrics
+    Degree analysis
+    Centrality analysis
+    Cluster analysis
+    Funding analysis
+    Deployer analysis
+    Performance monitoring
+    Cache statistics
+    Report generation
   
 
     ###########################################################################

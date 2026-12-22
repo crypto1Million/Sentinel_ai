@@ -1,3 +1,7 @@
-apps/api/src/launchpads/models.py
-apps/api/src/launchpads/registry.py
-apps/api/src/launchpads/service.py
+"""SentinelAI HTTP route package.
+
+Keep this module side-effect free. Individual routers are imported by
+``main.py`` and mounted there with their explicit URL prefixes.
+"""
+
+__all__: list[str] = []

@@ -4,6 +4,15 @@ Sentinel AI Wallet DNA Engine
 Exports the public Wallet DNA API.
 """
 
+"""Wallet DNA graph package.
+
+Import concrete graph modules directly. Keeping package initialization free of
+cross-module imports prevents circular imports during API dependency loading.
+"""
+
+__all__: list[str] = []
+
+
 from .graph import *
 
 __version__ = "1.0.0"

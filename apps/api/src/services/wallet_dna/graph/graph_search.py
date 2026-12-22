@@ -1,1656 +1,256 @@
+"""Search helpers for WalletGraph and DeployerGraph objects."""
+from __future__ import annotations
 
-
-
-
-###############################################################################
-# Constants
-###############################################################################
-
-DEFAULT_SEARCH_LIMIT = 100
-
-DEFAULT_PAGE_SIZE = 50
-
-DEFAULT_CACHE_SIZE = 10_000
-
-DEFAULT_CACHE_TTL = 300  # seconds
-
-MIN_SEARCH_SCORE = 0.50
-
-MAX_SEARCH_RESULTS = 10_000
-
-###############################################################################
-# Enums
-###############################################################################
-
+import re
+import time
+from dataclasses import asdict, dataclass
 from enum import Enum
+from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 
 class SearchType(str, Enum):
-
     WALLET = "wallet"
-
     TOKEN = "token"
-
     DEPLOYER = "deployer"
-
     FUNDING = "funding"
-
     BUNDLE = "bundle"
-
     CLUSTER = "cluster"
 
 
 class SearchMode(str, Enum):
-
     EXACT = "exact"
-
     PREFIX = "prefix"
-
     REGEX = "regex"
-
     FUZZY = "fuzzy"
-
     SIMILARITY = "similarity"
 
 
 class SortOrder(str, Enum):
-
     ASCENDING = "ascending"
-
     DESCENDING = "descending"
 
 
-###############################################################################
-# Data Models
-###############################################################################
-
 @dataclass(slots=True)
 class SearchQuery:
-
     query: str
-
     search_type: SearchType
-
     mode: SearchMode = SearchMode.EXACT
-
-    limit: int = DEFAULT_SEARCH_LIMIT
-
+    limit: int = 100
     offset: int = 0
 
 
 @dataclass(slots=True)
 class SearchResult:
-
     node_id: str
-
-    node_type: NodeType
-
+    node_type: str
     score: float
-
-    data: GraphNode
+    data: Any
 
 
 @dataclass(slots=True)
 class SearchStatistics:
-
     query: str
-
     matches: int
-
     duration: float
-
     cached: bool
 
 
-###############################################################################
-# GraphSearch
-###############################################################################
-
 class GraphSearch:
-    """
-    High-performance search engine for Wallet DNA.
-
-    Supports:
-        • Wallet search
-        • Token search
-        • Deployer search
-        • Funding search
-        • Bundle search
-        • Cluster search
-        • Fuzzy search
-        • Regex search
-        • Cached queries
-    """
-
-###############################################################################
-# Initialization
-###############################################################################
-
-def __init__(
-    self,
-    graph: WalletGraph,
-    config: Optional[GraphConfig] = None,
-    cache: Optional[GraphCache] = None,
-    runtime: Optional[GraphRuntime] = None,
-    statistics: Optional[GraphStatistics] = None,
-) -> None:
-    """
-    Initialize the Wallet DNA search engine.
-
-    Parameters
-    ----------
-    graph : WalletGraph
-        Graph instance to search.
-
-    config : Optional[GraphConfig]
-        Search configuration.
-
-    cache : Optional[GraphCache]
-        Cache backend.
-
-    runtime : Optional[GraphRuntime]
-        Runtime manager.
-
-    statistics : Optional[GraphStatistics]
-        Statistics collector.
-    """
-
-    self.graph = graph
-
-    self.config = config or GraphConfig()
-
-    self.cache = cache or GraphCache()
-
-    self.runtime = runtime or GraphRuntime()
-
-    self.statistics = statistics or GraphStatistics()
-
-    self.wallet_index: Dict[str, GraphNode] = {}
-
-    self.token_index: Dict[str, GraphNode] = {}
-
-    self.deployer_index: Dict[str, GraphNode] = {}
-
-    self.bundle_index: Dict[str, GraphNode] = {}
-
-    self.search_cache: TTLCache = TTLCache(
-        maxsize=DEFAULT_CACHE_SIZE,
-        ttl=DEFAULT_CACHE_TTL,
-    )
-
-    self._initialize_configuration()
-
-    self._initialize_indexes()
-
-    self._initialize_cache()
-
-
-###############################################################################
-
-
-def _initialize_indexes(
-    self,
-) -> None:
-    """
-    Build all searchable indexes.
-
-    Creates indexes for:
-    -------------------
-    • Wallets
-    • Tokens
-    • Deployers
-    • Bundles
-    """
-
-    self.wallet_index.clear()
-    self.token_index.clear()
-    self.deployer_index.clear()
-    self.bundle_index.clear()
-
-    for node_id, attributes in self.graph.graph.nodes(data=True):
-
-        node: GraphNode = attributes["data"]
-
-        if node.node_type is NodeType.WALLET:
-
-            self.wallet_index[node_id] = node
-
-        elif node.node_type is NodeType.TOKEN:
-
-            self.token_index[node_id] = node
-
-        elif node.node_type is NodeType.DEPLOYER:
-
-            self.deployer_index[node_id] = node
-
-        elif node.node_type is NodeType.BUNDLE:
-
-            self.bundle_index[node_id] = node
-
-
-###############################################################################
-
-
-def _initialize_cache(
-    self,
-) -> None:
-    """
-    Initialize search cache.
-
-    Cached:
-    -------
-    • Wallet searches
-    • Token searches
-    • Regex searches
-    • Fuzzy searches
-    """
-
-    self.search_cache.clear()
-
-
-###############################################################################
-
-
-def _initialize_configuration(
-    self,
-) -> None:
-    """
-    Load search configuration.
-
-    Configures:
-    -----------
-    • Cache size
-    • Cache TTL
-    • Default limits
-    • Search modes
-    """
-
-    self.default_limit = DEFAULT_SEARCH_LIMIT
-
-    self.page_size = DEFAULT_PAGE_SIZE
-
-    self.minimum_score = MIN_SEARCH_SCORE
-
-###############################################################################
-# Wallet Search
-###############################################################################
-
-def search_wallet(
-    self,
-    query: str,
-) -> Optional[GraphNode]:
-    """
-    Search for a single wallet.
-
-    Parameters
-    ----------
-    query : str
-
-    Returns
-    -------
-    Optional[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def search_wallets(
-    self,
-    query: str,
-    limit: int = DEFAULT_SEARCH_LIMIT,
-) -> List[GraphNode]:
-    """
-    Search multiple wallets.
-
-    Parameters
-    ----------
-    query : str
-
-    limit : int
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def wallet_exists(
-    self,
-    wallet: str,
-) -> bool:
-    """
-    Check whether a wallet exists.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    bool
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def wallet_by_address(
-    self,
-    address: str,
-) -> Optional[GraphNode]:
-    """
-    Lookup wallet by address.
-
-    Parameters
-    ----------
-    address : str
-
-    Returns
-    -------
-    Optional[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def wallet_by_label(
-    self,
-    label: str,
-) -> List[GraphNode]:
-    """
-    Search wallets by label.
-
-    Parameters
-    ----------
-    label : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def wallet_by_cluster(
-    self,
-    cluster_id: str,
-) -> List[GraphNode]:
-    """
-    Return wallets belonging to a cluster.
-
-    Parameters
-    ----------
-    cluster_id : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-###############################################################################
-# Token Search
-###############################################################################
-
-def search_token(
-    self,
-    query: str,
-) -> Optional[GraphNode]:
-    """
-    Search for a single token.
-
-    Parameters
-    ----------
-    query : str
-
-    Returns
-    -------
-    Optional[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def search_tokens(
-    self,
-    query: str,
-    limit: int = DEFAULT_SEARCH_LIMIT,
-) -> List[GraphNode]:
-    """
-    Search multiple tokens.
-
-    Parameters
-    ----------
-    query : str
-
-    limit : int
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def token_exists(
-    self,
-    mint: str,
-) -> bool:
-    """
-    Check whether a token exists.
-
-    Parameters
-    ----------
-    mint : str
-
-    Returns
-    -------
-    bool
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def token_by_mint(
-    self,
-    mint: str,
-) -> Optional[GraphNode]:
-    """
-    Lookup token by mint address.
-
-    Parameters
-    ----------
-    mint : str
-
-    Returns
-    -------
-    Optional[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def token_by_symbol(
-    self,
-    symbol: str,
-) -> List[GraphNode]:
-    """
-    Search tokens by ticker symbol.
-
-    Parameters
-    ----------
-    symbol : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def token_by_name(
-    self,
-    name: str,
-) -> List[GraphNode]:
-    """
-    Search tokens by project name.
-
-    Parameters
-    ----------
-    name : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-###############################################################################
-# Deployer Search
-###############################################################################
-
-def search_deployer(
-    self,
-    query: str,
-) -> Optional[GraphNode]:
-    """
-    Search for a single deployer.
-
-    Parameters
-    ----------
-    query : str
-
-    Returns
-    -------
-    Optional[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def search_deployers(
-    self,
-    query: str,
-    limit: int = DEFAULT_SEARCH_LIMIT,
-) -> List[GraphNode]:
-    """
-    Search multiple deployers.
-
-    Parameters
-    ----------
-    query : str
-
-    limit : int
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def deployer_exists(
-    self,
-    wallet: str,
-) -> bool:
-    """
-    Check whether a deployer exists.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    bool
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def deployer_by_wallet(
-    self,
-    wallet: str,
-) -> Optional[GraphNode]:
-    """
-    Lookup deployer using wallet address.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    Optional[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def deployer_tokens(
-    self,
-    deployer: str,
-) -> List[GraphNode]:
-    """
-    Return all tokens deployed by a deployer.
-
-    Parameters
-    ----------
-    deployer : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-###############################################################################
-# Funding Search
-###############################################################################
-
-def funding_source(
-    self,
-    wallet: str,
-) -> Optional[GraphNode]:
-    """
-    Return the immediate funding source of a wallet.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    Optional[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def funding_sources(
-    self,
-    wallet: str,
-) -> List[GraphNode]:
-    """
-    Return all funding sources of a wallet.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def funding_destination(
-    self,
-    wallet: str,
-) -> List[GraphNode]:
-    """
-    Return wallets funded by this wallet.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def funding_chain(
-    self,
-    wallet: str,
-) -> List[GraphNode]:
-    """
-    Return the complete funding chain.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def funding_depth(
-    self,
-    wallet: str,
-) -> int:
-    """
-    Calculate funding depth.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    int
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def funding_root(
-    self,
-    wallet: str,
-) -> Optional[GraphNode]:
-    """
-    Return the root funding wallet.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    Optional[GraphNode]
-    """
-
-    ...
-
-###############################################################################
-# Bundle Search
-###############################################################################
-
-def search_bundle(
-    self,
-    query: str,
-) -> Optional[GraphNode]:
-    """
-    Search for a bundle.
-
-    Parameters
-    ----------
-    query : str
-
-    Returns
-    -------
-    Optional[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def bundle_wallets(
-    self,
-    bundle_id: str,
-) -> List[GraphNode]:
-    """
-    Return all wallets in a bundle.
-
-    Parameters
-    ----------
-    bundle_id : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def bundle_overlap(
-    self,
-    bundle_a: str,
-    bundle_b: str,
-) -> List[GraphNode]:
-    """
-    Return wallets shared between two bundles.
-
-    Parameters
-    ----------
-    bundle_a : str
-
-    bundle_b : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def bundle_exists(
-    self,
-    bundle_id: str,
-) -> bool:
-    """
-    Check whether a bundle exists.
-
-    Parameters
-    ----------
-    bundle_id : str
-
-    Returns
-    -------
-    bool
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def bundle_members(
-    self,
-    bundle_id: str,
-) -> List[GraphNode]:
-    """
-    Return bundle members.
-
-    Parameters
-    ----------
-    bundle_id : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-###############################################################################
-# Cluster Search
-###############################################################################
-
-def search_cluster(
-    self,
-    cluster_id: str,
-) -> List[GraphNode]:
-    """
-    Search a cluster by identifier.
-
-    Parameters
-    ----------
-    cluster_id : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def wallet_cluster(
-    self,
-    wallet: str,
-) -> List[GraphNode]:
-    """
-    Return the cluster containing a wallet.
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def token_cluster(
-    self,
-    mint: str,
-) -> List[GraphNode]:
-    """
-    Return the cluster associated with a token.
-
-    Parameters
-    ----------
-    mint : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def deployer_cluster(
-    self,
-    deployer: str,
-) -> List[GraphNode]:
-    """
-    Return the cluster associated with a deployer.
-
-    Parameters
-    ----------
-    deployer : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def related_cluster(
-    self,
-    cluster_id: str,
-) -> List[GraphNode]:
-    """
-    Return clusters related to the specified cluster.
-
-    Parameters
-    ----------
-    cluster_id : str
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-###############################################################################
-# Pattern Search
-###############################################################################
-
-def regex_search(
-    self,
-    pattern: str,
-    search_type: SearchType = SearchType.WALLET,
-) -> List[GraphNode]:
-    """
-    Search using regular expressions.
-
-    Parameters
-    ----------
-    pattern : str
-
-    search_type : SearchType
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def prefix_search(
-    self,
-    prefix: str,
-    search_type: SearchType = SearchType.WALLET,
-    limit: int = DEFAULT_SEARCH_LIMIT,
-) -> List[GraphNode]:
-    """
-    Search by prefix.
-
-    Parameters
-    ----------
-    prefix : str
-
-    search_type : SearchType
-
-    limit : int
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def fuzzy_search(
-    self,
-    query: str,
-    search_type: SearchType = SearchType.WALLET,
-    minimum_score: float = MIN_SEARCH_SCORE,
-) -> List[SearchResult]:
-    """
-    Perform fuzzy matching search.
-
-    Parameters
-    ----------
-    query : str
-
-    search_type : SearchType
-
-    minimum_score : float
-
-    Returns
-    -------
-    List[SearchResult]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def similarity_search(
-    self,
-    query: str,
-    search_type: SearchType = SearchType.WALLET,
-    top_k: int = DEFAULT_SEARCH_LIMIT,
-) -> List[SearchResult]:
-    """
-    Search by similarity score.
-
-    Parameters
-    ----------
-    query : str
-
-    search_type : SearchType
-
-    top_k : int
-
-    Returns
-    -------
-    List[SearchResult]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def wildcard_search(
-    self,
-    pattern: str,
-    search_type: SearchType = SearchType.WALLET,
-) -> List[GraphNode]:
-    """
-    Wildcard search.
-
-    Supports:
-    ---------
-    *
-    ?
-
-    Parameters
-    ----------
-    pattern : str
-
-    search_type : SearchType
-
-    Returns
-    -------
-    List[GraphNode]
-    """
-
-    ...
-
-###############################################################################
-# Advanced Queries
-###############################################################################
-
-def query(
-    self,
-    search_query: SearchQuery,
-) -> List[SearchResult]:
-    """
-    Execute an advanced search query.
-
-    Parameters
-    ----------
-    search_query : SearchQuery
-
-    Returns
-    -------
-    List[SearchResult]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def filter(
-    self,
-    results: List[SearchResult],
-    **filters: Any,
-) -> List[SearchResult]:
-    """
-    Filter search results.
-
-    Parameters
-    ----------
-    results : List[SearchResult]
-
-    filters : Any
-
-    Returns
-    -------
-    List[SearchResult]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def sort(
-    self,
-    results: List[SearchResult],
-    key: str,
-    order: SortOrder = SortOrder.ASCENDING,
-) -> List[SearchResult]:
-    """
-    Sort search results.
-
-    Parameters
-    ----------
-    results : List[SearchResult]
-
-    key : str
-
-    order : SortOrder
-
-    Returns
-    -------
-    List[SearchResult]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def paginate(
-    self,
-    results: List[SearchResult],
-    page: int = 1,
-    page_size: int = DEFAULT_PAGE_SIZE,
-) -> List[SearchResult]:
-    """
-    Paginate search results.
-
-    Parameters
-    ----------
-    results : List[SearchResult]
-
-    page : int
-
-    page_size : int
-
-    Returns
-    -------
-    List[SearchResult]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def aggregate(
-    self,
-    results: List[SearchResult],
-    field: str,
-) -> Dict[str, Any]:
-    """
-    Aggregate search results.
-
-    Parameters
-    ----------
-    results : List[SearchResult]
-
-    field : str
-
-    Returns
-    -------
-    Dict[str, Any]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def search_statistics(
-    self,
-) -> Dict[str, Any]:
-    """
-    Return search engine statistics.
-
-    Includes
-    --------
-    • Total searches
-    • Cache hits
-    • Cache misses
-    • Average query time
-    • Total indexed wallets
-    • Total indexed tokens
-    • Total indexed deployers
-    • Total indexed bundles
-
-    Returns
-    -------
-    Dict[str, Any]
-    """
-
-    ...
-
-###############################################################################
-# Cache
-###############################################################################
-
-def cache_result(
-    self,
-    key: str,
-    results: List[SearchResult],
-) -> None:
-    """
-    Store search results in cache.
-
-    Parameters
-    ----------
-    key : str
-
-    results : List[SearchResult]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def get_cached(
-    self,
-    key: str,
-) -> Optional[List[SearchResult]]:
-    """
-    Retrieve cached search results.
-
-    Parameters
-    ----------
-    key : str
-
-    Returns
-    -------
-    Optional[List[SearchResult]]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def clear_cache(
-    self,
-) -> None:
-    """
-    Clear all cached search results.
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def cache_statistics(
-    self,
-) -> Dict[str, Any]:
-    """
-    Return cache statistics.
-
-    Includes
-    --------
-    • Total entries
-    • Cache size
-    • Maximum size
-    • Hit count
-    • Miss count
-    • Hit ratio
-    • Memory usage
-
-    Returns
-    -------
-    Dict[str, Any]
-    """
-
-    ...
-
-###############################################################################
-# Validation
-###############################################################################
-
-def validate_query(
-    self,
-    search_query: SearchQuery,
-) -> bool:
-    """
-    Validate a search query.
-
-    Checks:
-    --------
-    • Query exists
-    • Query length
-    • Search type valid
-    • Search mode valid
-    • Limit within range
-
-    Parameters
-    ----------
-    search_query : SearchQuery
-
-    Returns
-    -------
-    bool
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def validate_wallet(
-    self,
-    wallet: str,
-) -> bool:
-    """
-    Validate wallet address.
-
-    Checks:
-    --------
-    • Correct format
-    • Valid Base58
-    • Valid length
-
-    Parameters
-    ----------
-    wallet : str
-
-    Returns
-    -------
-    bool
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def validate_token(
-    self,
-    mint: str,
-) -> bool:
-    """
-    Validate token mint.
-
-    Checks:
-    --------
-    • Correct format
-    • Valid Base58
-    • Valid length
-
-    Parameters
-    ----------
-    mint : str
-
-    Returns
-    -------
-    bool
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def validation_report(
-    self,
-) -> Dict[str, Any]:
-    """
-    Generate validation report.
-
-    Returns
-    -------
-    Dict[str, Any]
-    """
-
-    ...
-
-
-###############################################################################
-# Runtime
-###############################################################################
-
-def search_statistics(
-    self,
-) -> Dict[str, Any]:
-    """
-    Return search runtime statistics.
-
-    Includes
-    --------
-    • Total searches
-    • Successful searches
-    • Failed searches
-    • Cache hits
-    • Cache misses
-    • Average search time
-    • Slowest search
-    • Fastest search
-
-    Returns
-    -------
-    Dict[str, Any]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def performance_report(
-    self,
-) -> Dict[str, Any]:
-    """
-    Generate search performance report.
-
-    Includes
-    --------
-    • Index sizes
-    • Cache efficiency
-    • Query throughput
-    • Average latency
-    • Peak latency
-    • Runtime health
-
-    Returns
-    -------
-    Dict[str, Any]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def diagnostics(
-    self,
-) -> Dict[str, Any]:
-    """
-    Run search engine diagnostics.
-
-    Checks
-    --------
-    • Graph availability
-    • Index consistency
-    • Cache integrity
-    • Runtime status
-    • Configuration validity
-
-    Returns
-    -------
-    Dict[str, Any]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def reset_statistics(
-    self,
-) -> None:
-    """
-    Reset all runtime search statistics.
-    """
-
-    ...
-
-###############################################################################
-# Utilities
-###############################################################################
-
-def summary(
-    self,
-) -> Dict[str, Any]:
-    """
-    Generate search engine summary.
-
-    Returns
-    -------
-    Dict[str, Any]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def pretty_print(
-    self,
-) -> None:
-    """
-    Pretty-print search engine information.
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def diagnostics(
-    self,
-) -> Dict[str, Any]:
-    """
-    Run complete search diagnostics.
-
-    Includes
-    --------
-    • Graph status
-    • Index status
-    • Cache status
-    • Runtime health
-    • Performance summary
-
-    Returns
-    -------
-    Dict[str, Any]
-    """
-
-    ...
-
-
-###############################################################################
-
-
-def supported_queries(
-    self,
-) -> Dict[str, List[str]]:
-    """
-    Return supported query types.
-
-    Returns
-    -------
-    Dict[str, List[str]]
-    """
-
-    ...            
+    """Generic search facade. It does not mutate the graph."""
+
+    def __init__(self, graph: Any, config: Any = None, cache: Any = None,
+                 runtime: Any = None, statistics: Any = None) -> None:
+        self.graph = graph
+        self.config = config
+        self.cache = cache
+        self.runtime = runtime
+        self.statistics = statistics
+        self.wallet_index: Dict[str, Any] = {}
+        self.token_index: Dict[str, Any] = {}
+        self.deployer_index: Dict[str, Any] = {}
+        self.bundle_index: Dict[str, Any] = {}
+        self.search_cache: Dict[str, Any] = {}
+        self.last_search: Optional[SearchStatistics] = None
+        self._initialize_indexes()
+
+    def _records(self, kind: Optional[str] = None) -> List[tuple[str, str, Any]]:
+        records: List[tuple[str, str, Any]] = []
+        for key, item in getattr(self.graph, "wallet_nodes", {}).items(): records.append((key, "wallet", item))
+        for key, item in getattr(self.graph, "token_nodes", {}).items(): records.append((key, "token", item))
+        storage = getattr(self.graph, "storage", None)
+        if storage is not None:
+            for key, item in getattr(storage, "wallets", {}).items():
+                if not any(old_key == key and old_item is item for old_key, _, old_item in records): records.append((key, "wallet", item))
+            for key, item in getattr(storage, "tokens", {}).items():
+                if not any(old_key == key and old_item is item for old_key, _, old_item in records): records.append((key, "token", item))
+        network = getattr(self.graph, "graph", None)
+        if hasattr(network, "nodes"):
+            for node_id, attrs in network.nodes(data=True):
+                item = attrs.get("data", attrs)
+                node_type = str(attrs.get("node_type", "unknown")).lower()
+                if node_type == "wallet": kind_name = "wallet"
+                elif node_type == "token": kind_name = "token"
+                elif node_type == "deployer": kind_name = "deployer"
+                elif node_type == "bundle": kind_name = "bundle"
+                else: kind_name = node_type
+                if not any(k == str(node_id) or obj is item for k, _, obj in records):
+                    records.append((str(node_id), kind_name, item))
+        if kind is not None: records = [r for r in records if r[1] == kind]
+        return records
+
+    def _initialize_indexes(self) -> None:
+        for key, kind, item in self._records():
+            if kind == "wallet": self.wallet_index[key] = item
+            elif kind == "token": self.token_index[key] = item
+            elif kind == "deployer": self.deployer_index[key] = item
+            elif kind == "bundle": self.bundle_index[key] = item
+
+    @staticmethod
+    def _text(item: Any) -> str:
+        fields = []
+        for attr in ("address", "mint", "symbol", "name", "role", "label", "deployer"):
+            value = getattr(item, attr, None)
+            if value is not None: fields.append(str(getattr(value, "value", value)))
+        metadata = getattr(item, "metadata", None)
+        if isinstance(metadata, dict): fields.extend(str(v) for v in metadata.values() if isinstance(v, (str, int, float)))
+        return " ".join(fields).lower()
+
+    def _search(self, term: str, kind: str, *, limit: int = 100, mode: SearchMode = SearchMode.EXACT) -> List[SearchResult]:
+        term = term.strip().lower()
+        if not term: return []
+        cache_key = (kind, mode.value, term, limit)
+        if self.cache is not None and hasattr(self.cache, "get"):
+            try:
+                cached = self.cache.get(cache_key, namespace="search")
+                if cached is not None: return cached
+            except TypeError:
+                pass
+        started = time.perf_counter()
+        results: List[SearchResult] = []
+        pattern = re.compile(term, re.IGNORECASE) if mode == SearchMode.REGEX else None
+        for node_id, node_type, item in self._records(kind):
+            haystack = self._text(item)
+            matched = (
+                haystack == term if mode == SearchMode.EXACT else
+                haystack.startswith(term) if mode == SearchMode.PREFIX else
+                bool(pattern.search(haystack)) if pattern else term in haystack
+            )
+            if matched:
+                results.append(SearchResult(node_id, node_type, 1.0, item))
+                if len(results) >= max(1, limit): break
+        self.last_search = SearchStatistics(term, len(results), time.perf_counter() - started, False)
+        if self.cache is not None and hasattr(self.cache, "put"):
+            try: self.cache.put(cache_key, results, namespace="search")
+            except TypeError: pass
+        return results
+
+    def search_wallet(self, query: str) -> Optional[Any]:
+        results = self.search_wallets(query, limit=1)
+        return results[0].data if results else None
+
+    def search_wallets(self, query: str, limit: int = 100) -> List[SearchResult]: return self._search(query, "wallet", limit=limit)
+    def wallet_exists(self, wallet: str) -> bool: return self.wallet_by_address(wallet) is not None
+    def wallet_by_address(self, address: str) -> Optional[Any]:
+        return self.wallet_index.get(address) or next((item for key, _, item in self._records("wallet") if getattr(item, "address", None) == address or key.endswith(address)), None)
+    def wallet_by_label(self, label: str) -> List[Any]: return [item for _, _, item in self._records("wallet") if str(getattr(item, "role", getattr(item, "label", ""))).lower().endswith(label.lower())]
+    def wallet_by_cluster(self, cluster: Any) -> List[Any]:
+        ids = getattr(getattr(self.graph, "indexes", None), "cluster_index", {}).get(cluster, set())
+        return [self.wallet_by_address(x) for x in ids if self.wallet_by_address(x) is not None]
+
+    def search_token(self, query: str) -> Optional[Any]:
+        results = self.search_tokens(query, limit=1)
+        return results[0].data if results else None
+    def search_tokens(self, query: str, limit: int = 100) -> List[SearchResult]: return self._search(query, "token", limit=limit)
+    def token_exists(self, mint: str) -> bool: return self.token_by_mint(mint) is not None
+    def token_by_mint(self, mint: str) -> Optional[Any]:
+        return self.token_index.get(mint) or next((item for key, _, item in self._records("token") if getattr(item, "mint", None) == mint or key.endswith(mint)), None)
+    def token_by_symbol(self, symbol: str) -> List[Any]: return [item for _, _, item in self._records("token") if getattr(item, "symbol", "").lower() == symbol.lower()]
+    def token_by_name(self, name: str) -> List[Any]: return [item for _, _, item in self._records("token") if getattr(item, "name", "").lower() == name.lower()]
+
+    def search_deployer(self, query: str) -> Optional[Any]:
+        results = self.search_deployers(query, limit=1)
+        return results[0].data if results else None
+    def search_deployers(self, query: str, limit: int = 100) -> List[SearchResult]: return self._search(query, "deployer", limit=limit)
+    def deployer_exists(self, address: str) -> bool: return self.search_deployer(address) is not None
+    def deployer_by_wallet(self, address: str) -> Optional[Any]: return self.wallet_by_address(address)
+    def deployer_tokens(self, address: str) -> List[Any]:
+        return [token for token in self.token_index.values() if getattr(token, "deployer", None) == address]
+
+    def funding_source(self, wallet: str) -> List[Any]:
+        return [edge for edge in getattr(self.graph, "funding_edges", {}).values() if edge.target == wallet]
+    def funding_sources(self, wallet: str) -> List[Any]: return self.funding_source(wallet)
+    def funding_destination(self, wallet: str) -> List[Any]:
+        return [edge for edge in getattr(self.graph, "funding_edges", {}).values() if edge.source == wallet]
+    def funding_chain(self, wallet: str, max_depth: int = 10) -> List[str]:
+        visited, queue = set(), [(wallet, 0)]
+        edges = getattr(self.graph, "funding_edges", {}).values()
+        while queue:
+            current, depth = queue.pop(0)
+            if current in visited or depth > max_depth: continue
+            visited.add(current)
+            for edge in edges:
+                if edge.target == current and edge.source not in visited: queue.append((edge.source, depth + 1))
+        return list(visited)
+    def funding_depth(self, wallet: str) -> int: return max(0, len(self.funding_chain(wallet)) - 1)
+    def funding_root(self, wallet: str) -> Optional[str]:
+        chain = self.funding_chain(wallet)
+        return chain[-1] if chain else None
+
+    def search_bundle(self, query: str) -> Optional[Any]:
+        results = self._search(query, "bundle", limit=1)
+        return results[0].data if results else None
+    def bundle_wallets(self, bundle_id: str) -> List[str]:
+        edge = self.search_bundle(bundle_id)
+        return list(getattr(edge, "wallets", [])) if edge else []
+    def bundle_overlap(self, first: str, second: str) -> int: return len(set(self.bundle_wallets(first)) & set(self.bundle_wallets(second)))
+    def bundle_exists(self, bundle_id: str) -> bool: return self.search_bundle(bundle_id) is not None
+    def bundle_members(self, bundle_id: str) -> List[str]: return self.bundle_wallets(bundle_id)
+
+    def search_cluster(self, query: str) -> List[Any]:
+        clusters = getattr(getattr(self.graph, "indexes", None), "cluster_index", {})
+        return [key for key in clusters if query.lower() in str(key).lower()]
+    def wallet_cluster(self, wallet: str) -> Any:
+        return getattr(getattr(self.graph, "indexes", None), "wallet_cluster_index", {}).get(wallet)
+    def token_cluster(self, token: str) -> Any: return None
+    def deployer_cluster(self, deployer: str) -> Any: return self.wallet_cluster(deployer)
+    def related_cluster(self, wallet: str) -> List[str]:
+        cluster = self.wallet_cluster(wallet)
+        return list(getattr(getattr(self.graph, "indexes", None), "cluster_index", {}).get(cluster, [])) if cluster is not None else []
+
+    def regex_search(self, query: str, kind: str = "wallet", limit: int = 100) -> List[SearchResult]: return self._search(query, kind, limit=limit, mode=SearchMode.REGEX)
+    def prefix_search(self, query: str, kind: str = "wallet", limit: int = 100) -> List[SearchResult]: return self._search(query, kind, limit=limit, mode=SearchMode.PREFIX)
+    def fuzzy_search(self, query: str, kind: str = "wallet", limit: int = 100) -> List[SearchResult]:
+        return [r for r in self._records_to_results(kind) if query.lower() in self._text(r.data)][:limit]
+    def similarity_search(self, query: str, kind: str = "wallet", limit: int = 100) -> List[SearchResult]: return self.fuzzy_search(query, kind, limit)
+    def wildcard_search(self, query: str, kind: str = "wallet", limit: int = 100) -> List[SearchResult]: return self.regex_search(re.escape(query).replace(r"\*", ".*"), kind, limit)
+
+    def _records_to_results(self, kind: str) -> List[SearchResult]:
+        return [SearchResult(k, t, 1.0, v) for k, t, v in self._records(kind)]
+
+    def query(self, query: SearchQuery) -> List[SearchResult]:
+        return self._search(query.query, query.search_type.value, limit=query.limit, mode=query.mode)[query.offset:]
+    def filter(self, results: Sequence[SearchResult], predicate) -> List[SearchResult]: return [r for r in results if predicate(r.data)]
+    def sort(self, results: Sequence[SearchResult], key=None, order: SortOrder = SortOrder.DESCENDING) -> List[SearchResult]:
+        return sorted(results, key=key or (lambda r: r.score), reverse=order == SortOrder.DESCENDING)
+    def paginate(self, results: Sequence[Any], offset: int = 0, limit: int = 100) -> List[Any]: return list(results)[max(0, offset):max(0, offset) + max(0, limit)]
+    def aggregate(self, results: Sequence[SearchResult]) -> Dict[str, int]:
+        counts: Dict[str, int] = {}
+        for result in results: counts[result.node_type] = counts.get(result.node_type, 0) + 1
+        return counts
+    def search_statistics(self) -> Dict[str, Any]: return asdict(self.last_search) if self.last_search else {"matches": 0, "duration": 0.0}
+    def cache_result(self, key: str, value: Any) -> None: self.search_cache[key] = value
+    def get_cached(self, key: str) -> Any: return self.search_cache.get(key)
+    def clear_cache(self) -> None:
+        self.search_cache.clear()
+        if self.cache is not None and hasattr(self.cache, "clear"): self.cache.clear(namespace="search")
+    def cache_statistics(self) -> Dict[str, Any]: return self.cache.statistics() if self.cache and hasattr(self.cache, "statistics") else {"entries": len(self.search_cache)}
+    def validate_query(self, query: SearchQuery) -> bool: return bool(query.query.strip()) and query.limit > 0 and query.offset >= 0
+    def validate_wallet(self, wallet: str) -> bool: return isinstance(wallet, str) and bool(wallet.strip())
+    def validate_token(self, token: str) -> bool: return isinstance(token, str) and bool(token.strip())
+    def validation_report(self) -> Dict[str, Any]: return {"wallet_records": len(self.wallet_index), "token_records": len(self.token_index)}
+    def performance_report(self) -> Dict[str, Any]: return self.search_statistics()
+    def diagnostics(self) -> Dict[str, Any]: return {"indexes": self.validation_report(), "last_search": self.search_statistics()}
+    def reset_statistics(self) -> None: self.last_search = None
+    def summary(self) -> Dict[str, Any]: return {"wallets_indexed": len(self.wallet_index), "tokens_indexed": len(self.token_index)}
+    def pretty_print(self) -> str: return f"GraphSearch: {self.summary()}"
+    def supported_queries(self) -> List[str]: return [item.value for item in SearchType]

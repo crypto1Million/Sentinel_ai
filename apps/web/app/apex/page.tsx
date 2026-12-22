@@ -1,110 +1,73 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo } from "react";
 import ChainTabs from "@/components/ChainTabs/ChainTabs";
+import { useChainStore } from "@/store/chainStore";
+import { useRealtimeStore } from "@/store/realtimeStore";
 
-type Period = "1D" | "3D" | "7D" | "30D";
-
-const leaders = [
-  ["ShadowFox", "SOL", "$18,420", "94"],
-  ["AlphaNode", "BASE", "$14,870", "92"],
-  ["WhalePrime", "ETH", "$11,620", "90"],
-  ["MomentumX", "BNB", "$9,840", "88"],
-  ["NightHawk", "HOOD", "$8,230", "86"],
-  ["SentinelOne", "SOL", "$7,910", "84"],
-];
+function numberValue(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
+}
 
 export default function ApexPage() {
-  const [period, setPeriod] = useState<Period>("1D");
+  const chain = useChainStore((state) => state.selectedChain);
+  const walletRecords = useRealtimeStore((state) => state.wallets);
+  const connection = useRealtimeStore((state) => state.connections.wallets);
+
+  const leaders = useMemo(() => Object.values(walletRecords)
+    .filter((entity) => (entity.chain || "unknown").toLowerCase() === chain)
+    .map((entity) => ({
+      address: entity.entityId,
+      pnl: numberValue(entity.values.realized_pnl_usd),
+      volume: numberValue(entity.values.total_volume_usd),
+      winRate: numberValue(entity.values.win_rate),
+      score: numberValue(entity.values.sentinel_score ?? entity.values.wallet_score),
+    }))
+    .filter((wallet) => wallet.pnl !== undefined)
+    .sort((a, b) => (b.pnl ?? 0) - (a.pnl ?? 0)), [walletRecords, chain]);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Apex</h1>
-        <p className="mt-1 text-sm text-[#777]">
-          Competitive trading performance and leaderboard intelligence.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">Apex</h1>
+          <p className="mt-1 text-sm text-[#777]">Leaderboard derived from observed wallet performance records.</p>
+        </div>
+        <span className="rounded-lg border border-[#292929] bg-[#101010] px-3 py-2 text-xs text-[#999]">Wallet feed: {connection}</span>
       </div>
-
       <ChainTabs />
-
-      <div className="flex gap-2 overflow-x-auto">
-        {(["1D", "3D", "7D", "30D"] as Period[]).map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setPeriod(value)}
-            className={[
-              "rounded-lg border px-4 py-2 text-sm",
-              period === value
-                ? "border-[#5A4718] bg-[#17130A] text-[#F5C84C]"
-                : "border-[#292929] bg-[#101010] text-[#888]",
-            ].join(" ")}
-          >
-            {value}
-          </button>
-        ))}
-      </div>
-
-      <section className="rounded-2xl border border-[#292929] bg-[#101010] p-5">
-        <div className="mb-5 flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-semibold">
-              Apex {period} Leaderboard
-            </h2>
-
-            <p className="text-sm text-[#666]">
-              Ranked trading performance for the selected period.
-            </p>
-          </div>
-
-          <div className="rounded-lg bg-[#17130A] px-3 py-2 text-xs text-[#F5C84C]">
-            APEX
-          </div>
+      <section className="overflow-hidden rounded-2xl border border-[#292929] bg-[#101010]">
+        <div className="border-b border-[#242424] p-5">
+          <h2 className="text-xl font-semibold">Observed realized-PnL leaderboard</h2>
+          <p className="mt-1 text-xs text-[#777]">Only wallets with a recorded realized PnL are ranked. No fabricated trader identities or PnL figures.</p>
         </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead>
-              <tr className="border-b border-[#292929] text-left text-[#666]">
-                <th className="px-4 py-3">Rank</th>
-                <th className="px-4 py-3">Trader</th>
-                <th className="px-4 py-3">Chain</th>
-                <th className="px-4 py-3">PnL</th>
-                <th className="px-4 py-3">Sentinel</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {leaders.map(([name, chain, pnl, score], index) => (
-                <tr
-                  key={name}
-                  className="border-b border-[#1D1D1D] hover:bg-[#151515]"
-                >
-                  <td className="px-4 py-4 font-bold text-[#F5C84C]">
-                    #{index + 1}
-                  </td>
-
-                  <td className="px-4 py-4 font-semibold">
-                    {name}
-                  </td>
-
-                  <td className="px-4 py-4 text-[#999]">
-                    {chain}
-                  </td>
-
-                  <td className="px-4 py-4 font-semibold text-green-400">
-                    +{pnl}
-                  </td>
-
-                  <td className="px-4 py-4 font-semibold">
-                    {score}/100
-                  </td>
+        {leaders.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead className="text-xs uppercase tracking-wider text-[#666]"><tr><th className="px-5 py-3">Rank</th><th className="px-5 py-3">Wallet</th><th className="px-5 py-3">Realized PnL</th><th className="px-5 py-3">Volume</th><th className="px-5 py-3">Win rate</th><th className="px-5 py-3">Sentinel score</th></tr></thead>
+              <tbody>{leaders.map((wallet, index) => (
+                <tr key={wallet.address} className="border-t border-[#202020]">
+                  <td className="px-5 py-4 font-bold text-[#F5C84C]">#{index + 1}</td>
+                  <td className="px-5 py-4 font-mono text-xs text-white">{wallet.address}</td>
+                  <td className={`px-5 py-4 font-semibold tabular-nums ${(wallet.pnl ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"}`}>{wallet.pnl === undefined ? "—" : `$${wallet.pnl.toLocaleString()}`}</td>
+                  <td className="px-5 py-4 tabular-nums">{wallet.volume === undefined ? "—" : `$${wallet.volume.toLocaleString()}`}</td>
+                  <td className="px-5 py-4 tabular-nums">{wallet.winRate === undefined ? "—" : `${(wallet.winRate <= 1 ? wallet.winRate * 100 : wallet.winRate).toFixed(1)}%`}</td>
+                  <td className="px-5 py-4 tabular-nums">{wallet.score === undefined ? "—" : `${wallet.score.toFixed(0)}/100`}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              ))}</tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="px-6 py-14 text-center">
+            <h3 className="text-sm font-semibold text-white">Leaderboard data is not available yet</h3>
+            <p className="mx-auto mt-2 max-w-lg text-xs leading-6 text-[#777]">Apex needs verified wallet performance records, including realized PnL. The current ingestion path does not calculate trader rankings, so the page will remain empty until the wallet analytics pipeline publishes those records.</p>
+          </div>
+        )}
       </section>
     </div>
   );
