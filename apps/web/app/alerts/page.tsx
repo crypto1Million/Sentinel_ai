@@ -1,64 +1,16 @@
-import ChainTabs from "@/components/ChainTabs/ChainTabs";
-import AlertsPanel, {
-  type AlertItem,
-} from "@/components/Alerts/AlertsPanel";
+"use client";
 
-const alerts: AlertItem[] = [
-  {
-    id: "1",
-    type: "SMART_MONEY",
-    severity: "HIGH",
-    title: "Smart-money accumulation detected",
-    description:
-      "Multiple tracked wallets increased exposure to a monitored token.",
-    timestamp: "18s ago",
-    acknowledged: false,
-  },
-  {
-    id: "2",
-    type: "LIQUIDITY",
-    severity: "MEDIUM",
-    title: "Liquidity inflow accelerating",
-    description:
-      "Net liquidity entering the tracked pool has increased over the latest observation window.",
-    timestamp: "41s ago",
-    acknowledged: false,
-  },
-  {
-    id: "3",
-    type: "NARRATIVE",
-    severity: "LOW",
-    title: "Narrative momentum rising",
-    description:
-      "Sentinel detected increasing narrative activity across monitored sources.",
-    timestamp: "2m ago",
-    acknowledged: true,
-  },
-  {
-    id: "4",
-    type: "RUG",
-    severity: "CRITICAL",
-    title: "Contract risk signal detected",
-    description:
-      "A monitored contract produced a security signal requiring review.",
-    timestamp: "4m ago",
-    acknowledged: false,
-  },
-];
+import { useRealtimeStore } from "@/store/realtimeStore";
 
 export default function AlertsPage() {
+  const alerts = useRealtimeStore((state) => state.alerts);
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Alerts</h1>
-        <p className="mt-1 text-sm text-[#777]">
-          Centralized Sentinel intelligence alert stream.
-        </p>
-      </div>
-
-      <ChainTabs />
-
-      <AlertsPanel alerts={alerts} />
+    <div className="space-y-4">
+      <div><p className="terminal-label text-[#d8b34a]">Sentinel notifications</p><h1 className="mt-2 text-2xl font-semibold">Alerts</h1><p className="mt-1 text-sm text-[#858e9c]">Events delivered by the live SentinelAI gateway.</p></div>
+      <section className="panel overflow-hidden">
+        <div className="border-b border-[#252a32] px-4 py-3"><h2 className="text-sm font-semibold">Live alert stream</h2><p className="mt-1 text-[11px] text-[#77818e]">{alerts.length} alerts in this browser session</p></div>
+        {alerts.length ? <div className="divide-y divide-[#222831]">{alerts.map((alert) => <article key={alert.event_id} className="px-4 py-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-[#e3e7ed]">{alert.event_type}</p><p className="mt-1 text-[11px] text-[#a0a9b5]">{alert.entity_type}: {alert.entity_id}</p><p className="mt-2 break-words text-xs leading-5 text-[#838d9a]">{JSON.stringify(alert.payload)}</p></div><time className="shrink-0 text-[10px] text-[#697482]">{new Date(alert.observed_at).toLocaleTimeString()}</time></div></article>)}</div> : <div className="px-5 py-16 text-center"><p className="text-sm font-semibold text-[#dce1e8]">No live alerts received</p><p className="mt-2 text-xs text-[#77818e]">Alerts will appear here when alert.created events are published to the SentinelAI realtime stream.</p></div>}
+      </section>
     </div>
   );
 }
