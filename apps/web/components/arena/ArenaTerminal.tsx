@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Settings, SlidersHorizontal, ListFilter, Wallet } from "lucide-react";
-import { useArenaStore } from "@/store/arenaStore";
+import { PLATFORM_FEE_PERCENT, useArenaStore } from "@/store/arenaStore";
 import { useChainStore, type ChainId } from "@/store/chainStore";
 import { useRealtimeStore } from "@/store/realtimeStore";
 import FilterModal from "./FilterModal";
@@ -20,7 +20,7 @@ export default function ArenaTerminal() {
   const { selectedChain, setSelectedChain } = useChainStore();
   const live = useRealtimeStore((s) => s.tokens);
   const connection = useRealtimeStore((s) => s.connections.tokens);
-  const { filters, display, presets, activePreset, choosePreset } = useArenaStore();
+  const { filters, display, presets, activePreset, choosePreset, chooseAllPresets } = useArenaStore();
   const [snapshot, setSnapshot] = useState<ArenaToken[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -109,9 +109,21 @@ export default function ArenaTerminal() {
         })}
       </div>
 
+      <footer className="flex flex-wrap items-center gap-3 border-t border-[#232323] bg-[#0b0b0b] px-4 py-2 text-[11px]">
+        <span className="text-[#8b8b8b]">Presets</span>
+        {presets.map((_, i) => {
+          const on = STAGES.every((s) => activePreset[s.id] === i);
+          return <button key={i} onClick={() => chooseAllPresets(i)} aria-pressed={on} className={`rounded-md border px-2.5 py-1 font-bold ${on ? "border-[#D4AF37] bg-[#D4AF37]/10 text-[#F5C84C]" : "border-[#292929] text-[#777]"}`}>P{i + 1}</button>;
+        })}
+        <button onClick={() => setPresetIndex(activePreset.new)} className="flex items-center gap-2 rounded-md border border-[#292929] px-2.5 py-1 text-[#bbb] hover:text-white">
+          <Settings size={12} />
+          Buy: slippage {presets[activePreset.new].buySide.slippage || 0}% · priority {presets[activePreset.new].buySide.priority || 0} · bribe {presets[activePreset.new].buySide.bribe || 0} · platform {PLATFORM_FEE_PERCENT}%
+        </button>
+      </footer>
+
       {filterStage ? <FilterModal initialStage={filterStage} chain={selectedChain} onClose={() => setFilterStage(null)} /> : null}
       {showDisplay ? <DisplayModal onClose={() => setShowDisplay(false)} /> : null}
-      {presetIndex !== null ? <PresetModal index={presetIndex} onClose={() => setPresetIndex(null)} /> : null}
+      {presetIndex !== null ? <PresetModal initial={presetIndex} chain={selectedChain} onClose={() => setPresetIndex(null)} /> : null}
     </div>
   );
 }

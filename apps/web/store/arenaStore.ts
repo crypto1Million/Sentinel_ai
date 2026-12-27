@@ -5,7 +5,11 @@ import { persist } from "zustand/middleware";
 import { emptyFilters, Filters } from "@/components/arena/filters";
 import type { Stage } from "@/components/arena/types";
 
-export type Preset = { buy: string; slippage: string; priority: string; tip: string };
+export type FeeSide = { slippage: string; priority: string; bribe: string };
+export type Preset = { buy: string; buySide: FeeSide; sellSide: FeeSide };
+
+/** Sentinel platform fee. Fixed, not user-editable. The backend must charge the same rate. */
+export const PLATFORM_FEE_PERCENT = 1;
 
 export const DISPLAY_OPTIONS = {
   metricsSize: ["Small", "Large"],
@@ -26,7 +30,8 @@ const defaultDisplay: Display = {
   imageShape: "Square", progress: "Ring", volume: "Beside", marketCap: "Precise", bondingHover: "Show",
 };
 
-const preset = (): Preset => ({ buy: "0", slippage: "20", priority: "0.001", tip: "0.001" });
+const side = (): FeeSide => ({ slippage: "20", priority: "0.001", bribe: "0.001" });
+const preset = (): Preset => ({ buy: "0", buySide: side(), sellSide: side() });
 
 type ArenaState = {
   filters: Record<Stage, Filters>;
@@ -37,6 +42,7 @@ type ArenaState = {
   setDisplay: (key: keyof Display, value: string) => void;
   setPreset: (index: number, value: Preset) => void;
   choosePreset: (stage: Stage, index: number) => void;
+  chooseAllPresets: (index: number) => void;
 };
 
 export const useArenaStore = create<ArenaState>()(
@@ -50,7 +56,13 @@ export const useArenaStore = create<ArenaState>()(
       setDisplay: (key, value) => set((s) => ({ display: { ...s.display, [key]: value } })),
       setPreset: (i, value) => set((s) => ({ presets: s.presets.map((p, n) => (n === i ? value : p)) })),
       choosePreset: (stage, i) => set((s) => ({ activePreset: { ...s.activePreset, [stage]: i } })),
+      chooseAllPresets: (i) => set({ activePreset: { new: i, finalizing: i, migrated: i } }),
     }),
-    { name: "sentinel-arena" },
+    {
+      name: "sentinel-arena",
+      version: 1,
+      // older saved presets had a different shape: reset only those
+      migrate: (saved) => ({ ...(saved as ArenaState), presets: [preset(), preset(), preset()] }),
+    },
   ),
 );
