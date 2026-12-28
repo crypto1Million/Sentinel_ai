@@ -19,7 +19,7 @@ import { useChainStore } from "@/store/chainStore";
 const navigation = [
   {
     name: "Discover",
-    href: "/Discover",
+    href: "/discover",
   },
   {
     name: "Arena",
@@ -27,23 +27,23 @@ const navigation = [
   },
   {
     name: "Tracker",
-    href: "/Tracker",
+    href: "/tracker",
   },
   {
     name: "xStocks",
-    href: "/Xstocks",
+    href: "/xstocks",
   },
   {
     name: "Portfolio",
-    href: "/Portfolio",
+    href: "/portfolio",
   },
   {
     name: "Apex",
-    href: "/Apex",
+    href: "/apex",
   },
   {
     name: "Recruits",
-    href: "/Recruits",
+    href: "/recruits",
   },
 ];
 
@@ -53,8 +53,8 @@ export default function Navbar() {
   (state) => state.connections.tokens );
 
   return (
-    <header className="sticky top-0 z-50 h-16 border-b border-[#292929] bg-[#070707]/95 backdrop-blur">
-      <div className="flex h-full items-center px-4 lg:px-6">
+    <header className="sticky top-0 z-50 border-b border-[#292929] bg-[#070707]/95 backdrop-blur xl:h-16">
+      <div className="flex h-16 items-center px-4 lg:px-6 xl:h-full">
 
         {/* =====================================================
             SENTINEL BRAND
@@ -274,3 +274,4 @@ export default function Navbar() {
     </header>
   );
 }
+

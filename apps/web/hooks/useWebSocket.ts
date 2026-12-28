@@ -541,7 +541,7 @@ export function useWebSocket(): void {
 
         if (!disposed) {
 
-          console.error(
+          console.warn(
             "[SentinelAI] Realtime connection failed:",
             error,
           );

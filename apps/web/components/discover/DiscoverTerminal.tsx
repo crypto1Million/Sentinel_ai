@@ -304,7 +304,7 @@ export default function DiscoverTerminal() {
       if (!(event.ctrlKey && event.shiftKey) || event.repeat) return;
       const target = event.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      const shortcut = SHORTCUTS.find((item) => item.key === event.key);
+      const shortcut = SHORTCUTS.find((item) => event.code === `Digit${item.key}`);
       if (shortcut) {
         event.preventDefault();
         setPanel((current) => current === shortcut.panel ? null : shortcut.panel);
@@ -325,7 +325,7 @@ export default function DiscoverTerminal() {
   const statusTone = connection === "live" ? "bg-emerald-400" : connection === "offline" ? "bg-rose-400" : "bg-amber-400";
 
   return (
-    <main className="relative flex min-h-[calc(100vh-64px)] flex-col bg-[#08090B] text-[#E7E9ED]">
+    <main className="relative -m-6 flex h-[calc(100vh-110px)] xl:h-[calc(100vh-64px)] flex-col bg-[#08090B] text-[#E7E9ED]">
       {/* Discover control strip */}
       <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[#202329] px-3 py-2 lg:px-5">
         <div className="flex items-center gap-1">
@@ -465,7 +465,7 @@ export default function DiscoverTerminal() {
       </div>
 
       {/* Bottom terminal bar / side-panel shortcuts */}
-      <footer className="sticky bottom-0 z-20 flex min-h-[46px] flex-wrap items-center justify-between gap-2 border-t border-[#282E35] bg-[#0B0E12]/95 px-3 py-1.5 backdrop-blur lg:px-5">
+      <footer className="relative z-20 flex min-h-[46px] flex-wrap items-center justify-between gap-2 border-t border-[#282E35] bg-[#0B0E12]/95 px-3 py-1.5 backdrop-blur lg:px-5">
         <div className="flex flex-wrap items-center gap-1">
           {SHORTCUTS.map(({ key, label, panel: panelKey, icon: Icon }) => (
             <button key={panelKey} onClick={() => openPanel(panelKey)} title={`${label} · Ctrl+Shift+${key}`} className={`flex items-center gap-1.5 rounded-md px-2.5 py-2 text-[10px] font-medium transition ${panel === panelKey ? "bg-[#183127] text-[#65DCAA]" : "text-[#8B949E] hover:bg-[#171D22] hover:text-white"}`}>
@@ -485,7 +485,7 @@ export default function DiscoverTerminal() {
 
       {/* Slide-over panels */}
       {panel ? (
-        <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setPanel(null)}>
+        <div className="fixed inset-0 z-[60] bg-black/50" onClick={() => setPanel(null)}>
           <aside onClick={(event) => event.stopPropagation()} className="absolute bottom-0 right-0 top-0 flex w-full max-w-[390px] flex-col border-l border-[#2B333B] bg-[#0D1116] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#252C33] px-4 py-4">
               <div>
@@ -497,9 +497,11 @@ export default function DiscoverTerminal() {
             <div className="flex-1 overflow-y-auto p-4">
               <PanelContent panel={panel} walletCount={walletCount} tokenCount={tokens.length} />
             </div>
-            <div className="border-t border-[#252C33] px-4 py-3 text-[10px] text-[#68737E]">
-              Keyboard: Ctrl + Shift + {panel === "filters" ? "F" : panel === "token-info" ? "I" : SHORTCUTS.find((item) => item.panel === panel)?.key ?? "—"}
-            </div>
+            {panel !== "token-info" ? (
+              <div className="border-t border-[#252C33] px-4 py-3 text-[10px] text-[#68737E]">
+                Keyboard: Ctrl + Shift + {panel === "filters" ? "F" : SHORTCUTS.find((item) => item.panel === panel)?.key}
+              </div>
+            ) : null}
           </aside>
         </div>
       ) : null}
