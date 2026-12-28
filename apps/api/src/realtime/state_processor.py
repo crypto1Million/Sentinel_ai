@@ -29,7 +29,7 @@ class StateProcessor:
     """Reduce canonical realtime events into current Redis + PG state."""
 
     TOKEN_FIELDS = {
-        "name", "symbol", "decimals", "price_usd",
+        "name", "symbol", "decimals", "price_usd", "created_at",
         "market_cap_usd", "fdv_usd", "total_supply",
         "circulating_supply", "holders", "liquidity_usd",
         "volume_5m_usd", "volume_1h_usd", "volume_24h_usd",

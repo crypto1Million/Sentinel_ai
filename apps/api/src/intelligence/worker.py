@@ -115,3 +115,15 @@ class IntelligenceWorker:
 
                 # Failed message remains pending for recovery.
                 raise
+
+
+_worker: IntelligenceWorker | None = None
+
+
+def get_intelligence_worker() -> IntelligenceWorker:
+    global _worker
+
+    if _worker is None:
+        _worker = IntelligenceWorker()
+
+    return _worker

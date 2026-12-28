@@ -56,6 +56,8 @@ export default function ArenaTerminal() {
       if (e.chain !== selectedChain) return;
       const mint = String(e.values.mint ?? e.entityId);
       const update = Object.fromEntries(Object.entries(e.values).filter(([, v]) => v !== null && v !== undefined && v !== ""));
+      // A price update alone has no name or symbol, so it cannot start a new card.
+      if (!byMint.has(mint) && !update.symbol && !update.name) return;
       const next = toToken({ ...byMint.get(mint)?.raw, ...update, mint, chain: e.chain }, selectedChain);
       if (next) byMint.set(mint, next);
     });

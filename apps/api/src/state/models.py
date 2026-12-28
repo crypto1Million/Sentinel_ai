@@ -82,6 +82,7 @@ class TokenState(BaseModel):
 
     transaction_count_5m: int | None = None
 
+    created_at: datetime | None = None
     launchpad_id: str | None = None
     launchpad_name: str | None = None
 

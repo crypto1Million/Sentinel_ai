@@ -7,7 +7,7 @@ from fastapi import (
 )
 
 from chains.models import Chain
-from launchpads.service import LaunchpadService
+from launchpads.catalog import LaunchpadService
 
 
 router = APIRouter()

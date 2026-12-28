@@ -5,7 +5,7 @@ import logging
 
 from config.logging import setup_logging
 from config.settings import get_settings
-from ingestion.dexscreener_worker import DexScreenerWorker
+from ingestion.descreener_worker import DexScreenerWorker
 from ingestion.elysium_deployment_scanner import ElysiumDeploymentScanner
 from ingestion.token_ingestion_engine import TokenIngestionEngine
 from intelligence.worker import IntelligenceWorker

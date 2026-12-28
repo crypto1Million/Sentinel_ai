@@ -48,6 +48,7 @@ type TokenRow = {
   sniperHolding?: number;
   bundleHolding?: number;
   observedAt: string;
+  createdAt?: string;
   imageUrl?: string;
 };
 
@@ -160,7 +161,7 @@ function normalizeToken(input: unknown, fallbackChain: string): TokenRow | null 
     marketCap: pickNumber(values, ["market_cap_usd", "market_cap", "marketCap", "fdv", "fdv_usd"]),
     liquidity: pickNumber(values, ["liquidity_usd", "liquidity", "liquidityUsd"]),
     volume: pickNumber(values, ["volume_24h_usd", "volume_24h", "volume_usd", "volume", "volume24h"]),
-    txns: pickNumber(values, ["txns_24h", "transactions_24h", "txns", "transaction_count"]),
+    txns: pickNumber(values, ["txns_24h", "transactions_24h", "txns", "transaction_count", "transaction_count_5m"]),
     buys: pickNumber(values, ["buys_24h", "buys"]),
     sells: pickNumber(values, ["sells_24h", "sells"]),
     price: pickNumber(values, ["price_usd", "price", "priceUsd"]),
@@ -174,8 +175,9 @@ function normalizeToken(input: unknown, fallbackChain: string): TokenRow | null 
     devHolding: pickNumber(values, ["dev_holding_percent", "dev_percent", "dev_balance_percent"]),
     sniperHolding: pickNumber(values, ["sniper_percent", "snipers_percent"]),
     bundleHolding: pickNumber(values, ["bundle_percent", "bundler_percent", "bundles_percent"]),
-    imageUrl: readText(firstValue(values, ["image_uri", "image_url", "image"])),
+    imageUrl: readText(firstValue(values, ["logo_uri", "image_uri", "image_url", "image"])),
     observedAt,
+    createdAt: readText(firstValue(values, ["created_at", "launched_at"])),
   };
 }
 
@@ -270,9 +272,15 @@ export default function DiscoverTerminal() {
       const token = fromRealtime(entity);
       if (token && token.chain === selectedChain) {
         const previous = merged.get(token.mint);
-        merged.set(token.mint, previous ? { ...previous, ...Object.fromEntries(
+        const { values } = entity;
+        // Price updates carry no name or symbol, so placeholders must not replace real ones.
+        if (!previous && !values.symbol && !values.name) return;
+        const update = Object.fromEntries(
           Object.entries(token).filter(([, value]) => value !== undefined && value !== ""),
-        ) } : token);
+        );
+        if (!values.symbol) delete update.symbol;
+        if (!values.name) delete update.name;
+        merged.set(token.mint, previous ? { ...previous, ...update } : token);
       }
     });
     return [...merged.values()].filter((token) => token.chain === selectedChain);
@@ -425,7 +433,7 @@ export default function DiscoverTerminal() {
                         <div className="mt-1 flex items-center gap-2 text-[10px] text-[#6E7883]">
                           <span>{token.chain.toUpperCase()}</span>
                           <span>·</span>
-                          <span>{timeSince(token.observedAt)}</span>
+                          <span>{timeSince(token.createdAt ?? "")}</span>
                           <button onClick={() => navigator.clipboard?.writeText(token.mint)} title="Copy contract address" className="font-mono hover:text-white">{shortAddress(token.mint)}</button>
                         </div>
                       </div>

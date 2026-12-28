@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from chains.models import Chain
 
-from launchpads.models import (
+from launchpads.catalog import (
     DiscoveryMethod,
     LaunchpadConfig,
     LaunchpadType,

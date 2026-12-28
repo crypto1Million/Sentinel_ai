@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -143,6 +144,18 @@ class PumpFunIngestor:
                 "user",
             ),
         }
+
+        # Pump.fun sends the launch time in milliseconds.
+        created_ms = first("created_timestamp")
+        if isinstance(created_ms, (int, float)) and created_ms > 0:
+            normalized["created_at"] = datetime.fromtimestamp(
+                created_ms / 1000, tz=timezone.utc
+            ).isoformat()
+
+        # Every row from this API is a Pump.fun launch.
+        normalized["launchpad_id"] = "pumpfun"
+        normalized["launchpad_name"] = "Pump.fun"
+        normalized["launchpad_attribution_status"] = "VERIFIED"
 
         # Keep only non-null values. TokenState accepts these fields.
         return {
