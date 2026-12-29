@@ -83,12 +83,6 @@ async function requestRealtimeTicket(
 
   const accessToken = getAccessToken();
 
-  if (!accessToken) {
-    throw new Error(
-      "Authentication required",
-    );
-  }
-
   const apiOrigin =
     process.env.NEXT_PUBLIC_API_URL ||
     "http://localhost:8000";
@@ -103,9 +97,9 @@ async function requestRealtimeTicket(
     {
       method: "POST",
 
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
+        headers: accessToken
+          ? { Authorization: `Bearer ${accessToken}` }
+          : undefined,
 
       cache: "no-store",
 

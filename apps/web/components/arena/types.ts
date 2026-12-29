@@ -97,8 +97,8 @@ export function toToken(input: unknown, fallbackChain: string): ArenaToken | nul
   }
   const mint = text(raw, "mint", "token_address", "address", "entity_id");
   if (!mint) return null;
-  // Age uses the creation time when sent, otherwise when first observed.
-  const created = Date.parse(text(raw, "created_at", "launched_at", "observed_at", "processed_at") ?? "");
+  // Only a real creation time counts. observed_at changes on every update, so it is not an age.
+  const created = Date.parse(text(raw, "created_at", "launched_at") ?? "");
   return {
     mint,
     chain: (text(raw, "chain") ?? fallbackChain).toLowerCase(),
