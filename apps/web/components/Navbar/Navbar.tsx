@@ -26,7 +26,7 @@ const navigation = [
     href: "/Arena",
   },
   {
-    name: "Tracker",
+    name: "Trackers",
     href: "/tracker",
   },
   {
