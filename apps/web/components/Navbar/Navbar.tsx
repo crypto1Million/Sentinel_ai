@@ -27,7 +27,7 @@ const navigation = [
   },
   {
     name: "Trackers",
-    href: "/trackers",
+    href: "/tracker",
   },
   {
     name: "xStocks",
