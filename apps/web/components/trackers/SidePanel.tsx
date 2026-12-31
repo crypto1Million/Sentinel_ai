@@ -5,8 +5,9 @@ import { X } from "lucide-react";
 import { field, pill } from "@/components/arena/Modal";
 import { PLATFORM_FEE_PERCENT, useArenaStore } from "@/store/arenaStore";
 import { useTrackerStore } from "@/store/trackerStore";
-import { chainOf, SAMPLE_TRADES } from "./data";
-import { ago, ChainIcon, Empty, useNow } from "./shared";
+import { chainOf, walletKey } from "./data";
+import { useLiveStore } from "./live";
+import { ago, ChainIcon, Empty, formatAmount, useNow } from "./shared";
 import { PostList } from "./SocialSide";
 
 export type Panel = "x" | "j7" | "wallet" | "trade";
@@ -64,26 +65,29 @@ function J7Panel() {
 
 function WalletPanel() {
   const wallets = useTrackerStore((s) => s.wallets);
+  const all = useLiveStore((s) => s.trades);
   const now = useNow();
-  const byId = new Map(wallets.map((w) => [w.id, w]));
-  const trades = SAMPLE_TRADES.filter((t) => byId.has(t.walletId));
+  const byKey = new Map(wallets.map((w) => [walletKey(w.chain, w.address), w]));
+  const trades = (all ?? []).filter((t) => byKey.has(walletKey(t.chain, t.wallet)));
 
   return (
     <Scroll>
       <p className="border-b border-[#232323] px-4 py-2 text-[11px] text-[#777]">{wallets.length} wallets tracked. Latest trades:</p>
       {trades.map((t) => {
-        const w = byId.get(t.walletId)!;
+        const w = byKey.get(walletKey(t.chain, t.wallet))!;
         return (
           <div key={t.id} className="flex items-center gap-2 border-b border-[#181818] px-4 py-2.5 text-xs">
             <ChainIcon chain={w.chain} size={12} />
             <span className="min-w-0 truncate">{w.name}</span>
             <span className={t.side === "buy" ? "text-emerald-400" : "text-red-400"}>{t.side === "buy" ? "bought" : "sold"}</span>
-            <span className="font-semibold">{t.symbol}</span>
-            <span className="ml-auto whitespace-nowrap text-[#888]">{t.amount} {chainOf(w.chain).unit} · {ago(t.at, now)}</span>
+            <a href={t.tx_url} target="_blank" rel="noreferrer" className="font-semibold hover:underline">{t.symbol}</a>
+            <span className="ml-auto whitespace-nowrap text-[#888]">
+              {t.native_amount === null ? "" : `${formatAmount(t.native_amount)} ${chainOf(w.chain).unit} · `}{ago(t.at, now)}
+            </span>
           </div>
         );
       })}
-      {!trades.length ? <Empty>No tracked trades to show.</Empty> : null}
+      {!trades.length ? <Empty>{!wallets.length ? "Add a wallet to see its trades." : all === null ? "Loading trades…" : "No recent trades."}</Empty> : null}
     </Scroll>
   );
 }

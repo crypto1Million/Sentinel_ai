@@ -2,9 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import {
-  Account, Caller, ChainKey, SAMPLE_ACCOUNTS, SAMPLE_CALLERS, SAMPLE_WALLETS, Wallet,
-} from "@/components/trackers/data";
+import { Account, Caller, ChainKey, Wallet, walletKey } from "@/components/trackers/data";
 
 export type CustomSound = { name: string; src?: string; phrase?: string };
 
@@ -23,6 +21,10 @@ type TrackerState = {
   chains: ChainKey[];
   positionView: PositionView;
   keywords: string;
+  kolOnly: boolean;
+  myWallet: { chain: ChainKey; address: string } | null;
+  setKolOnly: (value: boolean) => void;
+  setMyWallet: (wallet: TrackerState["myWallet"]) => void;
   addWallets: (list: Wallet[]) => number;
   updateWallet: (id: string, patch: Partial<Wallet>) => void;
   removeWallet: (id: string) => void;
@@ -40,9 +42,23 @@ type TrackerState = {
   setKeywords: (value: string) => void;
 };
 
-// EVM addresses are case-insensitive; Solana addresses are not.
-const walletKey = (w: Wallet) =>
-  `${w.chain}:${w.address.startsWith("0x") ? w.address.toLowerCase() : w.address}`;
+const keyOf = (w: Wallet | Caller) => walletKey(w.chain, w.address);
+
+// Version 1 shipped with made-up wallets, callers and handles. Drop them so the
+// API is never asked about them.
+const SAMPLE_ID = /^[wca]\d$/;
+const SAMPLE_HANDLES = ["sample_bigacct", "demo_dev", "demo_trader", "sample_news", "demo_founder", "test_whalewatch", "sample_builder"];
+
+function migrate(saved: unknown): TrackerState {
+  const old = saved as TrackerState;
+  return {
+    ...old,
+    wallets: (old.wallets ?? []).filter((w) => !SAMPLE_ID.test(w.id))
+      .map(({ id, name, address, chain, addedAt, buySound, sellSound }) => ({ id, name, address, chain, addedAt, buySound, sellSound })),
+    callers: (old.callers ?? []).filter((c) => !SAMPLE_ID.test(c.id) && c.address),
+    accounts: (old.accounts ?? []).filter((a) => !SAMPLE_ID.test(a.id) && !SAMPLE_HANDLES.includes(a.handle)),
+  };
+}
 
 const update = <T extends { id: string }>(list: T[], id: string, patch: Partial<T>) =>
   list.map((item) => (item.id === id ? { ...item, ...patch } : item));
@@ -50,17 +66,21 @@ const update = <T extends { id: string }>(list: T[], id: string, patch: Partial<
 export const useTrackerStore = create<TrackerState>()(
   persist(
     (set, get) => ({
-      wallets: SAMPLE_WALLETS,
-      callers: SAMPLE_CALLERS,
-      accounts: SAMPLE_ACCOUNTS,
+      wallets: [],
+      callers: [],
+      accounts: [],
       customSounds: [],
       chains: [],
       positionView: { sort: "recent", show: "percent", hideClosed: false, hideLosers: false },
       keywords: "",
+      kolOnly: false,
+      myWallet: null,
+      setKolOnly: (kolOnly) => set({ kolOnly }),
+      setMyWallet: (myWallet) => set({ myWallet }),
 
       addWallets: (list) => {
-        const seen = new Set(get().wallets.map(walletKey));
-        const fresh = list.filter((w) => !seen.has(walletKey(w)) && seen.add(walletKey(w)));
+        const seen = new Set(get().wallets.map(keyOf));
+        const fresh = list.filter((w) => !seen.has(keyOf(w)) && seen.add(keyOf(w)));
         set({ wallets: [...fresh, ...get().wallets] });
         return fresh.length;
       },
@@ -69,7 +89,7 @@ export const useTrackerStore = create<TrackerState>()(
       clearWallets: () => set({ wallets: [] }),
 
       addCaller: (caller) => {
-        if (get().callers.some((c) => c.name.toLowerCase() === caller.name.toLowerCase())) return false;
+        if (get().callers.some((c) => keyOf(c) === keyOf(caller))) return false;
         set((s) => ({ callers: [caller, ...s.callers] }));
         return true;
       },
@@ -95,6 +115,6 @@ export const useTrackerStore = create<TrackerState>()(
       setPositionView: (patch) => set((s) => ({ positionView: { ...s.positionView, ...patch } })),
       setKeywords: (keywords) => set({ keywords }),
     }),
-    { name: "sentinel-trackers", version: 1 },
+    { name: "sentinel-trackers", version: 2, migrate },
   ),
 );

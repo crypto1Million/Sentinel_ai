@@ -146,6 +146,8 @@ class Settings(BaseSettings):
     WALLET_RECOMPUTE_ON_LP_EVENT: bool = True
     J7TRACKER_ENABLED: bool = True
     J7_POLL_INTERVAL_SECONDS: int = 15
+    X_BEARER_TOKEN: str = ""
+    GMGN_API_KEY: str = ""
     ALERTS_ENABLED: bool = True
     ALERT_DEDUP_WINDOW_SECONDS: int = 30
     TRADING_ENABLED: bool = False

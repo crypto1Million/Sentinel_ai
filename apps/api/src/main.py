@@ -11,6 +11,7 @@ from routes.scores import router as score_router
 from routes.narratives import router as narrative_router
 from routes.trading import router as trading_router
 from routes.chains import router as chains_router
+from routes.trackers import router as trackers_router
 
 from routes.launchpads import (
     router as launchpad_router,
@@ -162,6 +163,12 @@ app.include_router(
     chains_router,
     prefix="/chains",
     tags=["Chains"],
+)
+
+app.include_router(
+    trackers_router,
+    prefix="/trackers",
+    tags=["Trackers"],
 )
 
 app.include_router(

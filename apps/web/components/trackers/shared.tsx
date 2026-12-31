@@ -33,6 +33,11 @@ export function ago(at: number | null, now: number) {
 export const compactUsd = (n: number) =>
   `$${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n)}`;
 
+export const formatAmount = (n: number) =>
+  new Intl.NumberFormat("en-US", n >= 100_000
+    ? { notation: "compact", maximumFractionDigits: 1 }
+    : { maximumFractionDigits: n < 1 ? 4 : 2 }).format(n);
+
 export const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -204,9 +209,10 @@ export function parseEntries(text: string): Record<string, unknown>[] {
 
 /* ---------- small pieces ---------- */
 
-export function ChainIcon({ chain, size = 14 }: { chain: ChainKey; size?: number }) {
+/** Pass `decorative` when the chain's name is already written next to the icon. */
+export function ChainIcon({ chain, size = 14, decorative }: { chain: ChainKey; size?: number; decorative?: boolean }) {
   const c = chainOf(chain);
-  return <img src={c.icon} alt={c.label} title={c.label} width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }} />;
+  return <img src={c.icon} alt={decorative ? "" : c.label} title={decorative ? undefined : c.label} width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }} />;
 }
 
 export function IconButton({ label, onClick, active, children }: {
@@ -247,6 +253,19 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
 
 export const Empty = ({ children }: { children: ReactNode }) => (
   <p className="p-8 text-center text-xs text-[#666]">{children}</p>
+);
+
+export function TokenImage({ src }: { src: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return <img src={src} alt="" width={16} height={16} onError={() => setFailed(true)} className="h-4 w-4 shrink-0 rounded-full object-cover" />;
+}
+
+export const Notice = ({ tone = "info", children }: { tone?: "info" | "error"; children: ReactNode }) => (
+  <p role={tone === "error" ? "alert" : undefined}
+    className={`border-y px-4 py-1.5 text-[11px] ${tone === "error" ? "border-[#3a1d1d] bg-[#170d0d] text-rose-300" : "border-[#2e2a1c] bg-[#14110a] text-[#c9b06a]"}`}>
+    {children}
+  </p>
 );
 
 export const outlineButton =

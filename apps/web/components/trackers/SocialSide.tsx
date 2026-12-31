@@ -6,9 +6,10 @@ import {
 } from "lucide-react";
 import { field, pill } from "@/components/arena/Modal";
 import { useTrackerStore } from "@/store/trackerStore";
-import { Account, CATEGORIES, Category, EVENTS, EventType, SAMPLE_POSTS, SAMPLE_TOP } from "./data";
+import { Account, CATEGORIES, Category, EVENTS, EventType } from "./data";
+import { useLiveStore } from "./live";
 import {
-  ago, downloadJson, Empty, IconButton, ImportModal, newId, outlineButton, parseEntries, SearchBox,
+  ago, downloadJson, Empty, IconButton, ImportModal, newId, Notice, outlineButton, parseEntries, SearchBox,
   SoundModal, Tabs, useNow,
 } from "./shared";
 
@@ -35,10 +36,13 @@ export function PostList({ types, keywords = [], onlyMatches = false }: {
   types?: EventType[]; keywords?: string[]; onlyMatches?: boolean;
 }) {
   const accounts = useTrackerStore((s) => s.accounts);
+  const all = useLiveStore((s) => s.posts);
+  const status = useLiveStore((s) => s.status);
+  const error = useLiveStore((s) => s.errors.posts);
   const now = useNow();
   const byHandle = new Map(accounts.map((a) => [a.handle.toLowerCase(), a]));
 
-  const posts = SAMPLE_POSTS.flatMap((post) => {
+  const posts = (all ?? []).flatMap((post) => {
     const account = byHandle.get(post.handle.toLowerCase());
     if (!account || !account.events.includes(post.type) || (types && !types.includes(post.type))) return [];
     const content = `${post.text} ${post.quoted ?? ""}`.toLowerCase();
@@ -47,19 +51,25 @@ export function PostList({ types, keywords = [], onlyMatches = false }: {
     return [{ ...post, account, match }];
   });
 
-  if (!posts.length) return <Empty>{types?.length === 1 && types[0] === "like" ? LIKES_NOTE : "No posts to show."}</Empty>;
+  const empty = types?.length === 1 && types[0] === "like" ? LIKES_NOTE
+    : !accounts.length ? "Add handles in My List to see their posts."
+    : status && !status.x_posts ? "Add X_BEARER_TOKEN to the API to load posts."
+    : all === null ? "Loading posts…"
+    : "No posts from your handles in the last 7 days.";
 
   return (
     <>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {!posts.length ? <Empty>{empty}</Empty> : null}
       {posts.map((p) => (
         <article key={p.id} className={`border-b border-l-2 border-b-[#181818] px-4 py-3 text-xs ${p.account.highlight ? "border-l-[#D4AF37]" : "border-l-transparent"} ${p.match ? "bg-[#D4AF37]/10" : ""}`}>
           <div className="flex items-center gap-2">
             <span className="font-semibold">@{p.handle}</span>
             <span className="text-[#777]">{VERB[p.type]}</span>
             <span className="rounded border border-[#292929] px-1 text-[10px] text-[#888]">{p.account.category}</span>
-            <span className="ml-auto text-[#666]">{ago(p.at, now)}</span>
+            <a href={p.url} target="_blank" rel="noreferrer" title="Open on X" className="ml-auto text-[#666] hover:text-white">{ago(p.at, now)} ↗</a>
           </div>
-          <p className="mt-1.5 text-[#ddd]">{p.text}</p>
+          <p className="mt-1.5 whitespace-pre-wrap break-words text-[#ddd]">{p.text}</p>
           {p.quoted ? <p className="mt-2 rounded-lg border border-[#232323] px-3 py-2 text-[#999]">{p.quoted}</p> : null}
         </article>
       ))}
@@ -84,7 +94,6 @@ export default function SocialSide() {
   const rows = accounts
     .filter((a) => (category === "All" || a.category === category) && (!q || a.handle.toLowerCase().includes(q)))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned));
-  const tracked = new Set(accounts.map((a) => a.handle.toLowerCase()));
   const soundAccount = accounts.find((a) => a.id === soundFor);
 
   const add = () => {
@@ -191,38 +200,7 @@ export default function SocialSide() {
       ) : null}
 
       {tab === "top" ? (
-        <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-[#0b0b0b] text-[11px] text-[#777]">
-              <tr>
-                <th className="px-4 py-2 font-medium">Rank</th>
-                <th className="px-2 py-2 font-medium">Handle</th>
-                <th className="px-2 py-2 font-medium">Type</th>
-                <th className="px-2 py-2 font-medium">Trackers</th>
-                <th className="px-4 py-2"><span className="sr-only">Track</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {SAMPLE_TOP.map((top, i) => {
-                const on = tracked.has(top.handle.toLowerCase());
-                return (
-                  <tr key={top.handle} className="border-t border-[#181818] hover:bg-[#101010]">
-                    <td className="px-4 py-2.5 text-[#999]">{i + 1}</td>
-                    <td className="px-2 py-2.5 font-semibold">@{top.handle}</td>
-                    <td className="px-2 py-2.5 text-[#999]">{top.category}</td>
-                    <td className="px-2 py-2.5 text-[#999]">{top.trackers}</td>
-                    <td className="px-4 py-2 text-right">
-                      <button disabled={on} onClick={() => addAccounts([makeAccount(top.handle, top.category)])}
-                        className={on ? "px-3 py-1.5 text-xs text-[#666]" : pill(false)}>
-                        {on ? "Tracked" : "Track"}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Empty>Top Tracked fills in once Sentinel has users tracking accounts. No made-up rankings until then.</Empty>
       ) : null}
 
       {tab === "posts" ? (

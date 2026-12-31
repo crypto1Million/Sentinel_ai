@@ -5,10 +5,11 @@ import { Bell, BellOff, Check, Copy, Download, Plus, Trash2, Upload, Wallet as W
 import Modal, { field, pill } from "@/components/arena/Modal";
 import { useTrackerStore } from "@/store/trackerStore";
 import CalloutViews from "./CalloutViews";
-import { chainOf, CHAINS, ChainKey, SAMPLE_TRADES, Wallet } from "./data";
+import { chainOf, CHAINS, ChainKey, Wallet, walletKey } from "./data";
+import { useLiveStore } from "./live";
 import {
-  ago, ChainIcon, compactUsd, downloadJson, Empty, IconButton, ImportModal, newId,
-  outlineButton, parseEntries, SearchBox, shortAddress, SoundModal, Tabs, useNow,
+  ago, ChainIcon, compactUsd, downloadJson, Empty, formatAmount, IconButton, ImportModal, newId,
+  Notice, outlineButton, parseEntries, SearchBox, shortAddress, SoundModal, Tabs, TokenImage, useNow,
 } from "./shared";
 
 const SOLANA = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -19,7 +20,7 @@ const validFor = (address: string, chain: ChainKey) => (chain === "solana" ? SOL
 function makeWallet(address: string, name: string, chain: ChainKey): Wallet {
   return {
     id: newId(), address, chain, name: name || shortAddress(address),
-    addedAt: Date.now(), balance: null, lastActiveAt: null, buySound: "Default", sellSound: "Default",
+    addedAt: Date.now(), buySound: "Default", sellSound: "Default",
   };
 }
 
@@ -79,13 +80,23 @@ function WalletViews({ chains }: { chains: ChainKey[] }) {
   const inChain = (chain: ChainKey) => !chains.length || chains.includes(chain);
   const q = query.trim().toLowerCase();
 
+  const live = useLiveStore((s) => s.wallets);
+  const allTrades = useLiveStore((s) => s.trades);
+  const errors = useLiveStore((s) => s.errors);
+  const status = useLiveStore((s) => s.status);
+
+  const liveOf = (w: Wallet) => live[walletKey(w.chain, w.address)];
+  const value = (w: Wallet) =>
+    sort === "addedAt" ? w.addedAt : sort === "balance" ? liveOf(w)?.balance ?? -1 : liveOf(w)?.last_active ?? -1;
   const rows = wallets
     .filter((w) => inChain(w.chain) && (!q || w.name.toLowerCase().includes(q) || w.address.toLowerCase().includes(q)))
-    .sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1));
+    .sort((a, b) => value(b) - value(a));
 
   const byId = new Map(wallets.map((w) => [w.id, w]));
-  const trades = SAMPLE_TRADES.flatMap((t) => {
-    const wallet = byId.get(t.walletId);
+  const byKey = new Map(wallets.map((w) => [walletKey(w.chain, w.address), w]));
+  const needsHistoryKey = status && !status.evm_history && wallets.some((w) => w.chain !== "solana" && inChain(w.chain));
+  const trades = (allTrades ?? []).flatMap((t) => {
+    const wallet = byKey.get(walletKey(t.chain, t.wallet));
     if (!wallet || !inChain(wallet.chain) || (side !== "all" && t.side !== side)) return [];
     if (q && !wallet.name.toLowerCase().includes(q) && !t.symbol.toLowerCase().includes(q)) return [];
     return [{ ...t, wallet }];
@@ -157,6 +168,9 @@ function WalletViews({ chains }: { chains: ChainKey[] }) {
         )}
       </div>
 
+      {errors[tab === "manager" ? "wallets" : "trades"] ? <Notice tone="error">{errors[tab === "manager" ? "wallets" : "trades"]}</Notice> : null}
+      {needsHistoryKey ? <Notice>Add ALCHEMY_API_KEY to the API to see trades and last activity on Base, Ethereum, BNB and Robinhood. Balances work without it.</Notice> : null}
+
       <div className="min-h-0 flex-1 overflow-auto">
         {tab === "manager" ? (
           <table className="w-full text-left text-xs">
@@ -183,11 +197,11 @@ function WalletViews({ chains }: { chains: ChainKey[] }) {
                     </button>
                   </td>
                   <td className="whitespace-nowrap px-2 py-2">
-                    {w.balance === null ? <span className="text-[#666]">—</span> : (
-                      <span className="flex items-center gap-1.5" title={chainOf(w.chain).unit}><ChainIcon chain={w.chain} size={12} />{w.balance}</span>
+                    {liveOf(w)?.balance == null ? <span className="text-[#666]">—</span> : (
+                      <span className="flex items-center gap-1.5" title={chainOf(w.chain).unit}><ChainIcon chain={w.chain} size={12} />{formatAmount(liveOf(w).balance!)}</span>
                     )}
                   </td>
-                  <td className="px-2 py-2 text-[#999]">{ago(w.lastActiveAt, now)}</td>
+                  <td className="px-2 py-2 text-[#999]">{ago(liveOf(w)?.last_active ?? null, now)}</td>
                   <td className="whitespace-nowrap px-2 py-2 pr-4 text-right">
                     <IconButton label={`Alert sounds for ${w.name}`} active={w.buySound !== "None" || w.sellSound !== "None"} onClick={() => setSoundFor(w.id)}>
                       {w.buySound === "None" && w.sellSound === "None" ? <BellOff size={14} /> : <Bell size={14} />}
@@ -206,7 +220,7 @@ function WalletViews({ chains }: { chains: ChainKey[] }) {
                 <th className="px-2 py-2 font-medium">Wallet</th>
                 <th className="px-2 py-2 font-medium">Token</th>
                 <th className="px-2 py-2 font-medium">Amount</th>
-                <th className="px-4 py-2 text-right font-medium">Market cap</th>
+                <th className="px-4 py-2 text-right font-medium">MC now</th>
               </tr>
             </thead>
             <tbody>
@@ -217,18 +231,25 @@ function WalletViews({ chains }: { chains: ChainKey[] }) {
                     <span className="flex items-center gap-1.5"><ChainIcon chain={t.wallet.chain} size={12} />{t.wallet.name}</span>
                   </td>
                   <td className="px-2 py-2.5 font-semibold">
-                    <span className={`mr-1.5 ${t.side === "buy" ? "text-emerald-400" : "text-red-400"}`}>{t.side === "buy" ? "Buy" : "Sell"}</span>
-                    {t.symbol}
+                    <a href={t.tx_url} target="_blank" rel="noreferrer" title="Open the transaction" className="flex items-center gap-1.5 hover:underline">
+                      <span className={t.side === "buy" ? "text-emerald-400" : "text-red-400"}>{t.side === "buy" ? "Buy" : "Sell"}</span>
+                      <TokenImage src={t.image} />
+                      {t.symbol}
+                    </a>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2.5">{t.amount} {chainOf(t.wallet.chain).unit}</td>
-                  <td className="px-4 py-2.5 text-right text-[#999]">{compactUsd(t.marketCap)}</td>
+                  <td className="whitespace-nowrap px-2 py-2.5">
+                    {t.native_amount === null ? "—" : `${formatAmount(t.native_amount)} ${chainOf(t.chain).unit}`}
+                  </td>
+                  <td className="px-4 py-2.5 text-right text-[#999]">{t.market_cap ? compactUsd(t.market_cap) : "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         {tab === "manager" && !rows.length ? <Empty>{wallets.length ? "No wallets match." : "No wallets yet. Add or import one."}</Empty> : null}
-        {tab === "trades" && !trades.length ? <Empty>No tracked trades to show.</Empty> : null}
+        {tab === "trades" && !trades.length ? (
+          <Empty>{!wallets.length ? "Add a wallet to see its trades." : allTrades === null ? "Loading trades…" : "No recent trades for these wallets."}</Empty>
+        ) : null}
       </div>
 
       {modal === "add" ? <AddWallet onAdd={(w) => addWallets([w]) > 0} onClose={() => setModal(null)} /> : null}
@@ -281,7 +302,7 @@ function AddWallet({ onAdd, onClose }: { onAdd: (w: Wallet) => boolean; onClose:
         {CHAINS.map((c) => (
           <button key={c.id} aria-pressed={chain === c.id} onClick={() => { setChain(c.id); setError(""); }}
             className={`${pill(chain === c.id)} flex items-center gap-1.5`}>
-            <ChainIcon chain={c.id} size={12} />{c.label}
+            <ChainIcon chain={c.id} size={12} decorative />{c.label}
           </button>
         ))}
       </div>

@@ -6,7 +6,9 @@ import { FaXTwitter } from "react-icons/fa6";
 import { PresetModal } from "@/components/arena/SettingsModals";
 import { PLATFORM_FEE_PERCENT, useArenaStore } from "@/store/arenaStore";
 import { useChainStore } from "@/store/chainStore";
+import { API_URL, useLiveStore, useTrackerPolling } from "./live";
 import RecentPositions from "./RecentPositions";
+import { Notice } from "./shared";
 import SidePanel, { Panel } from "./SidePanel";
 import SocialSide from "./SocialSide";
 import WalletSide from "./WalletSide";
@@ -27,11 +29,14 @@ export default function TrackersTerminal() {
   const choose = useArenaStore((s) => s.chooseAllPresets);
   const chain = useChainStore((s) => s.selectedChain);
   const fees = presets[active].buySide;
+  const offline = useLiveStore((s) => s.offline);
+  useTrackerPolling();
 
   return (
     <div className="-m-6 flex h-[calc(100vh-112px)] flex-col bg-[#070707] xl:h-[calc(100vh-64px)]">
       <h1 className="sr-only">Trackers</h1>
       <RecentPositions />
+      {offline ? <Notice tone="error">Cannot reach the API at {API_URL}. Start it, then this page reconnects by itself.</Notice> : null}
 
       {/* Narrow screens stack the two sides and scroll; wide screens show them next to each other. */}
       <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-2 lg:grid-rows-1 lg:overflow-hidden">
