@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -47,8 +48,14 @@ const navigation = [
   },
 ];
 
+const BALANCE_UNIT = { solana: "SOL", base: "ETH", ethereum: "ETH", bnb: "BNB", robinhood: "ETH", elysium: "HYPE" };
+
 export default function Navbar() {
   const pathname = usePathname();
+  const selectedChain = useChainStore((state) => state.selectedChain);
+  // Set after loading, so the saved chain does not clash with the server-rendered page.
+  const [unit, setUnit] = useState("SOL");
+  useEffect(() => setUnit(BALANCE_UNIT[selectedChain]), [selectedChain]);
   const realtimeStatus = useRealtimeStore(
   (state) => state.connections.tokens );
 
@@ -184,7 +191,7 @@ export default function Navbar() {
               </span>
 
               <span className="mt-1 text-sm font-semibold text-white">
-                0 SOL
+                0 {unit}
               </span>
             </div>
           </div>

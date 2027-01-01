@@ -19,6 +19,7 @@ type TrackerState = {
   accounts: Account[];
   customSounds: CustomSound[];
   chains: ChainKey[];
+  syncedChain: string | null; // top-bar chain the icons last followed
   positionView: PositionView;
   keywords: string;
   kolOnly: boolean;
@@ -37,7 +38,6 @@ type TrackerState = {
   removeAccount: (id: string) => void;
   clearAccounts: () => void;
   addCustomSound: (sound: CustomSound) => void;
-  toggleChain: (chain: ChainKey) => void;
   setPositionView: (patch: Partial<PositionView>) => void;
   setKeywords: (value: string) => void;
 };
@@ -71,6 +71,7 @@ export const useTrackerStore = create<TrackerState>()(
       accounts: [],
       customSounds: [],
       chains: [],
+      syncedChain: null,
       positionView: { sort: "recent", show: "percent", hideClosed: false, hideLosers: false },
       keywords: "",
       kolOnly: false,
@@ -108,10 +109,6 @@ export const useTrackerStore = create<TrackerState>()(
 
       addCustomSound: (sound) =>
         set((s) => ({ customSounds: [...s.customSounds.filter((c) => c.name !== sound.name), sound] })),
-      toggleChain: (chain) =>
-        set((s) => ({
-          chains: s.chains.includes(chain) ? s.chains.filter((c) => c !== chain) : [...s.chains, chain],
-        })),
       setPositionView: (patch) => set((s) => ({ positionView: { ...s.positionView, ...patch } })),
       setKeywords: (keywords) => set({ keywords }),
     }),

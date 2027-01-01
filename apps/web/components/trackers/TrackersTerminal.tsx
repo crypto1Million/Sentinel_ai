@@ -6,6 +6,7 @@ import { FaXTwitter } from "react-icons/fa6";
 import { PresetModal } from "@/components/arena/SettingsModals";
 import { PLATFORM_FEE_PERCENT, useArenaStore } from "@/store/arenaStore";
 import { useChainStore } from "@/store/chainStore";
+import { useChainSync } from "./chainSync";
 import { API_URL, useLiveStore, useTrackerPolling } from "./live";
 import RecentPositions from "./RecentPositions";
 import { Notice } from "./shared";
@@ -31,6 +32,7 @@ export default function TrackersTerminal() {
   const fees = presets[active].buySide;
   const offline = useLiveStore((s) => s.offline);
   useTrackerPolling();
+  useChainSync();
 
   return (
     <div className="-m-6 flex h-[calc(100vh-112px)] flex-col bg-[#070707] xl:h-[calc(100vh-64px)]">

@@ -12,6 +12,7 @@ import {
   ago, downloadJson, Empty, IconButton, ImportModal, newId, Notice, outlineButton, parseEntries, SearchBox,
   SoundModal, Tabs, useNow,
 } from "./shared";
+import SuggestedAccounts from "./SuggestedAccounts";
 
 const EVENT_ICONS: Record<EventType, typeof Heart> = {
   tweet: PenLine, repost: Repeat2, quote: Quote, reply: MessageSquare, like: Heart,
@@ -200,7 +201,7 @@ export default function SocialSide() {
       ) : null}
 
       {tab === "top" ? (
-        <Empty>Top Tracked fills in once Sentinel has users tracking accounts. No made-up rankings until then.</Empty>
+        <SuggestedAccounts onTrack={(list) => addAccounts(list.map((a) => makeAccount(a.handle, a.category)))} />
       ) : null}
 
       {tab === "posts" ? (
