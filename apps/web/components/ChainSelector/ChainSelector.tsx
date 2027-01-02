@@ -252,13 +252,13 @@ export default function ChainSelector() {
             ],
           });
         } catch (addError) {
-          console.error(
+          console.warn(
             "Failed to add network:",
             addError
           );
         }
       } else {
-        console.error(
+        console.warn(
           "Failed to switch network:",
           error
         );

@@ -19,11 +19,11 @@ type TrackerState = {
   accounts: Account[];
   customSounds: CustomSound[];
   chains: ChainKey[];
-  syncedChain: string | null; // top-bar chain the icons last followed
   positionView: PositionView;
   keywords: string;
   kolOnly: boolean;
   myWallet: { chain: ChainKey; address: string } | null;
+  toggleChain: (chain: ChainKey) => void;
   setKolOnly: (value: boolean) => void;
   setMyWallet: (wallet: TrackerState["myWallet"]) => void;
   addWallets: (list: Wallet[]) => number;
@@ -71,11 +71,14 @@ export const useTrackerStore = create<TrackerState>()(
       accounts: [],
       customSounds: [],
       chains: [],
-      syncedChain: null,
       positionView: { sort: "recent", show: "percent", hideClosed: false, hideLosers: false },
       keywords: "",
       kolOnly: false,
       myWallet: null,
+      toggleChain: (chain) =>
+        set((s) => ({
+          chains: s.chains.includes(chain) ? s.chains.filter((c) => c !== chain) : [...s.chains, chain],
+        })),
       setKolOnly: (kolOnly) => set({ kolOnly }),
       setMyWallet: (myWallet) => set({ myWallet }),
 

@@ -5,7 +5,6 @@ import { Bell, BellOff, Check, Copy, Download, Plus, Trash2, Upload, Wallet as W
 import Modal, { field, pill } from "@/components/arena/Modal";
 import { useTrackerStore } from "@/store/trackerStore";
 import CalloutViews from "./CalloutViews";
-import { pickChain } from "./chainSync";
 import { chainOf, CHAINS, ChainKey, Wallet, walletKey } from "./data";
 import { useLiveStore } from "./live";
 import {
@@ -28,6 +27,7 @@ function makeWallet(address: string, name: string, chain: ChainKey): Wallet {
 export default function WalletSide() {
   const [mode, setMode] = useState<"wallet" | "callout">("wallet");
   const chains = useTrackerStore((s) => s.chains);
+  const toggleChain = useTrackerStore((s) => s.toggleChain);
 
   return (
     <section aria-label="Wallet and callout tracker" className="flex min-h-[460px] flex-col border-[#232323] lg:min-h-0 lg:border-r">
@@ -47,7 +47,7 @@ export default function WalletSide() {
           {CHAINS.map((c) => {
             const on = chains.includes(c.id);
             return (
-              <button key={c.id} title={c.label} aria-label={c.label} aria-pressed={on} onClick={() => pickChain(c.id)}
+              <button key={c.id} title={c.label} aria-label={c.label} aria-pressed={on} onClick={() => toggleChain(c.id)}
                 className={`rounded-full border p-1.5 ${on ? "border-[#D4AF37] bg-[#D4AF37]/10" : `border-transparent hover:opacity-100 ${chains.length ? "opacity-35" : ""}`}`}>
                 <ChainIcon chain={c.id} />
               </button>
